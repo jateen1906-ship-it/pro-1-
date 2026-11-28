@@ -1307,6 +1307,7 @@ function setupHomeFx() {
     blasting = true;
     rig.classList.remove('rearm', 'rig-urgent');
     rig.classList.add('blasting');
+    timer.textContent = '00'; cs.textContent = '00'; lastText = '';
     const r = rig.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
@@ -1320,7 +1321,7 @@ function setupHomeFx() {
     flash.className = 'explosion-flash';
     document.body.appendChild(flash);
     setTimeout(() => flash.remove(), 900);
-    if (after) setTimeout(after, 850);
+    if (after) setTimeout(after, 950);
     setTimeout(() => {
       rig.classList.remove('blasting');
       rig.classList.add('rearm');
@@ -1329,11 +1330,18 @@ function setupHomeFx() {
     }, 1800);
   }
 
+  const camClock = $('camClock');
+  if (camClock) {
+    const tickClock = () => { camClock.textContent = new Date().toTimeString().slice(0, 8); };
+    tickClock();
+    setInterval(tickClock, 1000);
+  }
+
   if (rig && timer && !calm) {
     const frame = (now) => {
       if (!blasting && currentView === 'home') {
         const ms = Math.max(0, deadline - now);
-        const text = `00:${String(Math.floor(ms / 1000)).padStart(2, '0')}`;
+        const text = String(Math.floor(ms / 1000)).padStart(2, '0');
         const centi = String(Math.floor((ms % 1000) / 10)).padStart(2, '0');
         if (text !== lastText) { timer.textContent = text; lastText = text; }
         cs.textContent = centi;
@@ -1347,16 +1355,14 @@ function setupHomeFx() {
 
   // Intercept the hero buttons so the bomb goes off first
   document.addEventListener('click', (e) => {
-    const target = e.target.closest('#quickPlayBtn, #moreModesBtn');
+    const target = e.target.closest('#quickPlayBtn, #moreModesBtn, .guide-link');
     if (!target || target.dataset.blasted === '1' || blasting || calm || !rigVisible()) return;
     if (target.id === 'quickPlayBtn' && (target.disabled || target.classList.contains('is-disabled'))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     blast(() => {
-      if (target.id === 'moreModesBtn') {
-        const win = window.open(target.href, '_blank');
-        if (win) win.opener = null;
-        else window.location.href = target.href;
+      if (target.tagName === 'A') {
+        window.location.href = target.href;
       } else {
         target.dataset.blasted = '1';
         target.click();
