@@ -1,0 +1,26 @@
+name: Uptime check
+
+# Pings the live game every 10 minutes: keeps the free Render instance awake
+# and fails the run (GitHub emails you) if the site is down or at capacity.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check /health
+        run: |
+          for i in 1 2 3 4; do
+            body=$(curl -fsS -m 60 https://defuse-saboteur.onrender.com/health) && break
+            echo "Attempt $i failed, retrying..."; sleep 15
+          done
+          echo "$body"
+          echo "$body" | grep -q '"status":"healthy"' || { echo "::error::Game server is DOWN"; exit 1; }
+          if echo "$body" | grep -q '"atCapacity":true'; then
+            echo "::error::Server is AT CAPACITY — time to move to the bigger server (see deploy/oracle/README.md)"
+            exit 1
+          fi
