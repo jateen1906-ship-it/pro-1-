@@ -52,18 +52,6 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      { "@type": "Question", "name": "Is DEFUSE: SABOTEUR free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is completely free and runs in your browser. There is nothing to download and no account to create." } },
-      { "@type": "Question", "name": "How many players do I need?", "acceptedAnswer": { "@type": "Answer", "text": "2 to 10 players. It plays best with 4 to 8 people on voice chat. If you are short on players, bots fill the empty seats." } },
-      { "@type": "Question", "name": "Can I play on my phone?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The game works in any modern mobile or desktop browser." } },
-      { "@type": "Question", "name": "How do I play with friends?", "acceptedAnswer": { "@type": "Answer", "text": "Create a squad and share the 4-letter room code or the invite link on WhatsApp or Discord. Friends join instantly." } }
-    ]
-  }
-  </script>
 
   <script src="js/config.js"></script>
 </head>
@@ -91,6 +79,7 @@
     <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.5z"/></symbol>
     <symbol id="i-dc" viewBox="0 0 24 24"><path fill="currentColor" d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15 15 0 0 0-5.4 0l-.5-1a16.4 16.4 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.8 16.7a16.6 16.6 0 0 0 5 2.6l1.1-1.7a10 10 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 10.8 0l.4.3-1.7.8 1.1 1.7a16.5 16.5 0 0 0 5-2.6c.5-4.3-.8-8.1-2.9-11.4zM8.5 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></g></symbol>
@@ -108,20 +97,16 @@
           <span class="brand-text"><span class="brand-word">DEFUSE</span><span class="brand-tag">SABOTEUR</span></span>
         </a>
         <nav class="nav-links" aria-label="Sections">
-          <a href="#modes">Modes</a>
-          <a href="#how">How to play</a>
-          <a href="#roles">Roles</a>
-          <a href="#faq">FAQ</a>
+          <a href="?page=modes" target="_blank" rel="noopener">Modes</a>
+          <a href="guide.html">How to play</a>
+          <a href="guide.html#roles">Roles</a>
+          <a href="guide.html#faq">FAQ</a>
         </nav>
         <div class="topbar-right">
-          <div class="status-chip" id="connectionPill" data-status="connecting">
-            <span class="status-led"></span>
-            <span id="connectionBadge">CONNECTING</span>
-          </div>
           <button id="soundToggleBtn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="true">
             <svg class="ico ico-on"><use href="#i-vol"/></svg><svg class="ico ico-off"><use href="#i-mute"/></svg>
           </button>
-          <a href="#play" class="btn btn-primary btn-sm nav-cta"><span class="btn-row">Play now</span></a>
+          <a href="./" class="btn btn-primary btn-sm nav-cta"><span class="btn-row">Play now</span></a>
         </div>
       </div>
     </header>
@@ -142,13 +127,7 @@
 
           <div class="hero-inner">
             <div class="hero-main">
-              <p class="eyebrow"><span class="live-dot"></span>Free online party game</p>
-              <h1 id="heroTitle" class="hero-title">
-                <span class="ht-1">Defuse</span>
-                <span class="ht-2">Saboteur</span>
-              </h1>
-              <p class="hero-tag">One bomb. 45 seconds. Somebody's lying.</p>
-              <p class="hero-copy">Everyone holds a page of the manual. One page is fake. Talk it out, cut the wires in the right order, and catch the liar.</p>
+              <h1 id="heroTitle" class="visually-hidden">DEFUSE: SABOTEUR, a free online bomb defusal party game for 2 to 10 players</h1>
 
               <div class="player-card" id="profileCard">
                 <div class="pc-row">
@@ -204,17 +183,70 @@
                   <span class="btn-row"><svg class="ico"><use href="#i-play"/></svg> Quick Play</span>
                   <span class="btn-sub" id="onlineCountLabel">Jump into a public game</span>
                 </button>
-                <a href="#modes" class="btn btn-ghost-light btn-xl"><span class="btn-row">More modes <svg class="ico arrow"><use href="#i-down"/></svg></span></a>
+                <a href="?page=modes" target="_blank" rel="noopener" id="moreModesBtn" class="btn btn-ghost-light btn-xl"><span class="btn-row">More modes <svg class="ico"><use href="#i-ext"/></svg></span><span class="btn-sub">Practice, Daily Bomb, friends</span></a>
+                <a href="guide.html" class="guide-link">More instructions <svg class="ico"><use href="#i-arrow"/></svg></a>
               </div>
             </div>
 
-            <div class="hud-card" aria-hidden="true">
-              <div class="hud-head"><span class="hud-led"></span>Bomb 0427 · armed</div>
-              <div class="hud-lcd"><span id="heroTimer">00:45</span></div>
-              <div class="hud-wires">
-                <span class="hw red"></span><span class="hw blue"></span><span class="hw yellow cut"></span><span class="hw green"></span>
+            <div class="bomb-rig" id="bombRig" aria-hidden="true">
+              <div class="rig-glow"></div>
+              <div class="rig-body">
+                <svg class="rig-svg" viewBox="0 0 400 330">
+                  <defs>
+                    <linearGradient id="stickG" x1="0" x2="1">
+                      <stop offset="0" stop-color="#4d0609"/><stop offset=".22" stop-color="#b3141b"/><stop offset=".42" stop-color="#ff5a4e"/>
+                      <stop offset=".58" stop-color="#d81f26"/><stop offset="1" stop-color="#3d0407"/>
+                    </linearGradient>
+                    <linearGradient id="tapeG" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#2b2b2b"/><stop offset=".45" stop-color="#151515"/><stop offset="1" stop-color="#050505"/>
+                    </linearGradient>
+                    <linearGradient id="capG" x1="0" x2="1">
+                      <stop offset="0" stop-color="#5b6168"/><stop offset=".45" stop-color="#e3e7ec"/><stop offset="1" stop-color="#4a4f55"/>
+                    </linearGradient>
+                  </defs>
+                  <ellipse cx="200" cy="312" rx="170" ry="14" fill="#000" opacity=".55"/>
+                  <g class="sticks">
+                    <rect x="62" y="48" width="66" height="258" rx="12" fill="url(#stickG)"/>
+                    <rect x="132" y="48" width="66" height="258" rx="12" fill="url(#stickG)"/>
+                    <rect x="202" y="48" width="66" height="258" rx="12" fill="url(#stickG)"/>
+                    <rect x="272" y="48" width="66" height="258" rx="12" fill="url(#stickG)"/>
+                    <g fill="#2a0204" opacity=".55">
+                      <ellipse cx="95" cy="54" rx="31" ry="7"/><ellipse cx="165" cy="54" rx="31" ry="7"/>
+                      <ellipse cx="235" cy="54" rx="31" ry="7"/><ellipse cx="305" cy="54" rx="31" ry="7"/>
+                    </g>
+                    <g stroke="#fff" stroke-opacity=".08" stroke-width="2">
+                      <path d="M70 200h50M140 200h50M210 200h50M280 200h50M70 210h50M140 210h50M210 210h50M280 210h50"/>
+                    </g>
+                  </g>
+                  <rect x="52" y="86" width="296" height="24" rx="3" fill="url(#tapeG)"/>
+                  <rect x="52" y="256" width="296" height="24" rx="3" fill="url(#tapeG)"/>
+                  <g fill="url(#capG)">
+                    <rect x="88" y="24" width="14" height="30" rx="3"/><rect x="158" y="24" width="14" height="30" rx="3"/>
+                    <rect x="228" y="24" width="14" height="30" rx="3"/><rect x="298" y="24" width="14" height="30" rx="3"/>
+                  </g>
+                  <g class="rig-wires" fill="none" stroke-width="5" stroke-linecap="round">
+                    <path stroke="#e8242c" d="M120 178C64 174 62 70 95 26"/>
+                    <path stroke="#2f7bff" d="M146 132C146 92 165 70 165 26"/>
+                    <path stroke="#ffcc1f" d="M254 132C254 92 235 70 235 26"/>
+                    <path stroke="#22c55e" d="M280 178C336 174 338 70 305 26"/>
+                  </g>
+                  <g class="rig-current" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">
+                    <path d="M120 178C64 174 62 70 95 26"/>
+                    <path d="M146 132C146 92 165 70 165 26"/>
+                    <path d="M254 132C254 92 235 70 235 26"/>
+                    <path d="M280 178C336 174 338 70 305 26"/>
+                  </g>
+                </svg>
+                <div class="rig-clock">
+                  <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+                  <div class="clock-top"><span class="clock-led"></span><span class="clock-label">ARMED</span><span class="clock-label dim">TMR-45</span></div>
+                  <div class="clock-lcd">
+                    <span class="lcd-ghost">88:88<small>88</small></span>
+                    <span class="lcd-val"><span id="heroTimer">00:45</span><small id="heroCs">00</small></span>
+                  </div>
+                </div>
               </div>
-              <div class="hud-foot"><span>4 wires</span><span>1 liar</span></div>
+              <div class="boom"><span class="boom-smoke"></span><span class="boom-fire"></span><span class="boom-ring"></span><span class="boom-ring r2"></span><span class="boom-flash"></span></div>
             </div>
           </div>
 
@@ -285,72 +317,6 @@
           </div>
         </section>
 
-        <!-- HOW TO PLAY -->
-        <section class="section" id="how" aria-labelledby="guideTitle">
-          <div class="section-head" data-reveal>
-            <span class="section-kicker">How it works</span>
-            <h2 id="guideTitle" class="section-title">How to play DEFUSE: SABOTEUR</h2>
-          </div>
-          <div class="steps">
-            <article class="step" data-reveal>
-              <div class="step-media"><img src="assets/img/step-read.webp" alt="Circuit boards with handwritten labels" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">01</span></div>
-              <h3>Read your page</h3>
-              <p>Each player sees a different part of the bomb manual, like which wire goes first or which one is rigged.</p>
-            </article>
-            <article class="step" data-reveal>
-              <div class="step-media"><img src="assets/img/step-talk.webp" alt="A row of labeled relays" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">02</span></div>
-              <h3>Compare out loud</h3>
-              <p>Share your rules on voice or in the radio chat. One player's page is fake, and they'll defend it.</p>
-            </article>
-            <article class="step" data-reveal>
-              <div class="step-media"><img src="assets/img/step-cut.webp" alt="A tangle of colored wires" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">03</span></div>
-              <h3>Cut in order</h3>
-              <p>Anyone can cut. Get the order right before the clock runs out. One wrong snip and it's over.</p>
-            </article>
-          </div>
-        </section>
-
-        <!-- ROLES -->
-        <section class="section" id="roles" aria-labelledby="rolesTitle">
-          <div class="section-head" data-reveal>
-            <span class="section-kicker">Roles</span>
-            <h2 id="rolesTitle" class="section-title">Who are you this round?</h2>
-          </div>
-          <div class="roles">
-            <article class="role-tile r-def" data-reveal>
-              <img src="assets/img/role-defuser.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
-              <div class="role-body"><span class="role-kick">Most players</span><h3>Defuser</h3><p>Holds real rules. Wins if the bomb is disarmed.</p></div>
-            </article>
-            <article class="role-tile r-sab" data-reveal>
-              <img src="assets/img/role-saboteur.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
-              <div class="role-body"><span class="role-kick">1 or 2 per game</span><h3>Saboteur</h3><p>Holds a fake rule and knows the answer. Wins on a wrong cut or when time runs out. Cutting a wrong wire yourself gets you caught.</p></div>
-            </article>
-            <article class="role-tile r-eng" data-reveal>
-              <img src="assets/img/role-engineer.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
-              <div class="role-body"><span class="role-kick">5+ players</span><h3>Engineer</h3><p>A defuser with a one-time scanner that shows whether someone's manual is fake.</p></div>
-            </article>
-          </div>
-        </section>
-
-        <!-- FAQ -->
-        <section class="section section-narrow" id="faq" aria-labelledby="faqTitle">
-          <div class="section-head" data-reveal>
-            <span class="section-kicker">FAQ</span>
-            <h2 id="faqTitle" class="section-title">Questions</h2>
-          </div>
-          <div class="faq" data-reveal>
-            <details><summary>Is it free?</summary><p>Yes. It runs in your browser with nothing to download and no account to make.</p></details>
-            <details><summary>How many players do I need?</summary><p>Anywhere from 2 to 10. It's best with 4–8 people on voice chat. Short on players? Bots fill the empty seats.</p></details>
-            <details><summary>Does it work on phones?</summary><p>Yes. Any modern phone or desktop browser works.</p></details>
-            <details><summary>How do I invite friends?</summary><p>Create a squad and send the 4-letter code, or tap the WhatsApp or Discord button in the lobby.</p></details>
-            <details><summary>Can I play in Hinglish?</summary><p>Yes. Tap your avatar, pick Hinglish under "Clue language", and your manual pages will be written in Hinglish.</p></details>
-          </div>
-        </section>
-
-        <section class="cta-band" data-reveal>
-          <h2>The clock is already ticking.</h2>
-          <a href="#play" class="btn btn-primary btn-xl"><span class="btn-row"><svg class="ico"><use href="#i-play"/></svg> Play now</span></a>
-        </section>
       </section>
 
       <!-- LOBBY -->

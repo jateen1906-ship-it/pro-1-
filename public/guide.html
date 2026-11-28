@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>How to Play DEFUSE: SABOTEUR: Rules, Roles and FAQ</title>
+  <meta name="description" content="Learn how to play DEFUSE: SABOTEUR, the free online bomb defusal party game. Read your manual page, compare with your squad, cut the wires in order and catch the saboteur.">
+  <link rel="canonical" href="https://defuse-saboteur.onrender.com/guide.html">
+  <meta name="theme-color" content="#07090d">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How to play DEFUSE: SABOTEUR">
+  <meta property="og:description" content="Rules, roles and FAQ for the free browser party game.">
+  <meta property="og:image" content="https://defuse-saboteur.onrender.com/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Is DEFUSE: SABOTEUR free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is completely free and runs in your browser. There is nothing to download and no account to create." } },
+      { "@type": "Question", "name": "How many players do I need?", "acceptedAnswer": { "@type": "Answer", "text": "2 to 10 players. It plays best with 4 to 8 people on voice chat. If you are short on players, bots fill the empty seats." } },
+      { "@type": "Question", "name": "Can I play on my phone?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The game works in any modern mobile or desktop browser." } },
+      { "@type": "Question", "name": "How do I play with friends?", "acceptedAnswer": { "@type": "Answer", "text": "Create a squad and share the 4-letter room code or the invite link on WhatsApp or Discord. Friends join instantly." } }
+    ]
+  }
+  </script>
+</head>
+<body data-page="guide">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M5 8h14v11H5zM12 4v4M9 13h.01M15 13h.01M9 16h6"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></g></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9l5 6M21 9l-5 6"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 18M8.5 16.5 20 6"/></g></symbol>
+    <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.5z"/></symbol>
+    <symbol id="i-dc" viewBox="0 0 24 24"><path fill="currentColor" d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15 15 0 0 0-5.4 0l-.5-1a16.4 16.4 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.8 16.7a16.6 16.6 0 0 0 5 2.6l1.1-1.7a10 10 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 10.8 0l.4.3-1.7.8 1.1 1.7a16.5 16.5 0 0 0 5-2.6c.5-4.3-.8-8.1-2.9-11.4zM8.5 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></g></symbol>
+  </svg>
+
+  <div class="game-wrapper">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="./" aria-label="DEFUSE: SABOTEUR home">
+          <img class="brand-icon" src="assets/icon.svg" width="34" height="34" alt="">
+          <span class="brand-text"><span class="brand-word">DEFUSE</span><span class="brand-tag">SABOTEUR</span></span>
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+          <a href="#how">How to play</a>
+          <a href="#roles">Roles</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="topbar-right">
+          <a href="./" class="btn btn-primary btn-sm"><span class="btn-row"><svg class="ico"><use href="#i-play"/></svg> Play now</span></a>
+        </div>
+      </div>
+    </header>
+
+    <main class="guide-page">
+        <!-- HOW TO PLAY -->
+        <section class="section" id="how" aria-labelledby="guideTitle">
+          <div class="section-head">
+            <span class="section-kicker">How it works</span>
+            <h2 id="guideTitle" class="section-title">How to play DEFUSE: SABOTEUR</h2>
+          </div>
+          <div class="steps">
+            <article class="step">
+              <div class="step-media"><img src="assets/img/step-read.webp" alt="Circuit boards with handwritten labels" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">01</span></div>
+              <h3>Read your page</h3>
+              <p>Each player sees a different part of the bomb manual, like which wire goes first or which one is rigged.</p>
+            </article>
+            <article class="step">
+              <div class="step-media"><img src="assets/img/step-talk.webp" alt="A row of labeled relays" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">02</span></div>
+              <h3>Compare out loud</h3>
+              <p>Share your rules on voice or in the radio chat. One player's page is fake, and they'll defend it.</p>
+            </article>
+            <article class="step">
+              <div class="step-media"><img src="assets/img/step-cut.webp" alt="A tangle of colored wires" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">03</span></div>
+              <h3>Cut in order</h3>
+              <p>Anyone can cut. Get the order right before the clock runs out. One wrong snip and it's over.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- ROLES -->
+        <section class="section" id="roles" aria-labelledby="rolesTitle">
+          <div class="section-head">
+            <span class="section-kicker">Roles</span>
+            <h2 id="rolesTitle" class="section-title">Who are you this round?</h2>
+          </div>
+          <div class="roles">
+            <article class="role-tile r-def">
+              <img src="assets/img/role-defuser.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
+              <div class="role-body"><span class="role-kick">Most players</span><h3>Defuser</h3><p>Holds real rules. Wins if the bomb is disarmed.</p></div>
+            </article>
+            <article class="role-tile r-sab">
+              <img src="assets/img/role-saboteur.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
+              <div class="role-body"><span class="role-kick">1 or 2 per game</span><h3>Saboteur</h3><p>Holds a fake rule and knows the answer. Wins on a wrong cut or when time runs out. Cutting a wrong wire yourself gets you caught.</p></div>
+            </article>
+            <article class="role-tile r-eng">
+              <img src="assets/img/role-engineer.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
+              <div class="role-body"><span class="role-kick">5+ players</span><h3>Engineer</h3><p>A defuser with a one-time scanner that shows whether someone's manual is fake.</p></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="section section-narrow" id="faq" aria-labelledby="faqTitle">
+          <div class="section-head">
+            <span class="section-kicker">FAQ</span>
+            <h2 id="faqTitle" class="section-title">Questions</h2>
+          </div>
+          <div class="faq">
+            <details><summary>Is it free?</summary><p>Yes. It runs in your browser with nothing to download and no account to make.</p></details>
+            <details><summary>How many players do I need?</summary><p>Anywhere from 2 to 10. It's best with 4–8 people on voice chat. Short on players? Bots fill the empty seats.</p></details>
+            <details><summary>Does it work on phones?</summary><p>Yes. Any modern phone or desktop browser works.</p></details>
+            <details><summary>How do I invite friends?</summary><p>Create a squad and send the 4-letter code, or tap the WhatsApp or Discord button in the lobby.</p></details>
+            <details><summary>Can I play in Hinglish?</summary><p>Yes. Tap your avatar, pick Hinglish under "Clue language", and your manual pages will be written in Hinglish.</p></details>
+          </div>
+        </section>
+
+        <section class="cta-band">
+          <h2>The clock is already ticking.</h2>
+          <a href="./" class="btn btn-primary btn-xl"><span class="btn-row"><svg class="ico"><use href="#i-play"/></svg> Play now</span></a>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span class="footer-brand"><img src="assets/icon.svg" width="22" height="22" alt=""> DEFUSE: SABOTEUR</span>
+        <span>Free browser party game · Best with friends on voice chat</span>
+        <span class="footer-credit">Photos from Pexels</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

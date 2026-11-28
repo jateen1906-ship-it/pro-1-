@@ -1284,16 +1284,86 @@ function setupHomeFx() {
     document.querySelectorAll('[data-reveal]').forEach(n => io.observe(n));
   }
 
-  // Decorative countdown on the hero bomb card
+  // Which page this tab shows: the one-screen home, or the modes list (opened in a new tab)
+  const page = new URLSearchParams(window.location.search).get('page') === 'modes' ? 'modes' : 'home';
+  document.body.dataset.page = page;
+  if (page === 'modes') document.title = 'Game modes · DEFUSE: SABOTEUR';
+
+  // Live bomb: ticking clock with centiseconds, blows up on Quick Play / More modes
+  const rig = $('bombRig');
   const timer = $('heroTimer');
-  if (timer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    let t = 45;
-    setInterval(() => {
-      if (currentView !== 'home') return;
-      t = t <= 0 ? 45 : t - 1;
-      timer.textContent = `00:${String(t).padStart(2, '0')}`;
-    }, 1000);
+  const cs = $('heroCs');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ROUND = 45000;
+  let deadline = performance.now() + ROUND;
+  let blasting = false;
+  let lastText = '';
+
+  const rigVisible = () => rig && page === 'home' && currentView === 'home' && rig.offsetParent !== null;
+
+  function blast(after) {
+    if (blasting) return;
+    if (calm || !rigVisible()) { if (after) after(); return; }
+    blasting = true;
+    rig.classList.remove('rearm', 'rig-urgent');
+    rig.classList.add('blasting');
+    const r = rig.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    particles.createSparks(cx, cy, 80, '#ff7a1a');
+    particles.createSparks(cx, cy, 40, '#ffd04a');
+    particles.createSparks(cx, cy, 30, '#ff2a2a');
+    particles.shakeScreen(16, 650);
+    sound.explosion();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+    const flash = document.createElement('div');
+    flash.className = 'explosion-flash';
+    document.body.appendChild(flash);
+    setTimeout(() => flash.remove(), 900);
+    if (after) setTimeout(after, 850);
+    setTimeout(() => {
+      rig.classList.remove('blasting');
+      rig.classList.add('rearm');
+      deadline = performance.now() + ROUND;
+      blasting = false;
+    }, 1800);
   }
+
+  if (rig && timer && !calm) {
+    const frame = (now) => {
+      if (!blasting && currentView === 'home') {
+        const ms = Math.max(0, deadline - now);
+        const text = `00:${String(Math.floor(ms / 1000)).padStart(2, '0')}`;
+        const centi = String(Math.floor((ms % 1000) / 10)).padStart(2, '0');
+        if (text !== lastText) { timer.textContent = text; lastText = text; }
+        cs.textContent = centi;
+        rig.classList.toggle('rig-urgent', ms < 10000);
+        if (ms <= 0) blast(null);
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  // Intercept the hero buttons so the bomb goes off first
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('#quickPlayBtn, #moreModesBtn');
+    if (!target || target.dataset.blasted === '1' || blasting || calm || !rigVisible()) return;
+    if (target.id === 'quickPlayBtn' && (target.disabled || target.classList.contains('is-disabled'))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    blast(() => {
+      if (target.id === 'moreModesBtn') {
+        const win = window.open(target.href, '_blank');
+        if (win) win.opener = null;
+        else window.location.href = target.href;
+      } else {
+        target.dataset.blasted = '1';
+        target.click();
+        delete target.dataset.blasted;
+      }
+    });
+  }, true);
 }
 
 async function boot() {

@@ -1,6 +1,6 @@
 {
   "name": "defuse-saboteur",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "DEFUSE: SABOTEUR - High-stakes, real-time multiplayer co-op bomb defusal party game with a hidden saboteur.",
   "main": "src/server.js",
   "type": "module",

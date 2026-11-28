@@ -942,3 +942,127 @@ body[data-view="playing"] .site-footer, body[data-view="briefing"] .site-footer 
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .js-reveal [data-reveal]:not(.in) { opacity: 1; transform: none; }
 }
+
+/* =========================================================
+   v1.7 — one-screen home, real timer bomb, modes page, guide page
+   ========================================================= */
+.explosion-flash { position: fixed; inset: 0; z-index: 58; pointer-events: none; background: radial-gradient(circle, rgba(255, 240, 200, .85), rgba(255, 120, 40, .45) 40%, transparent 75%); animation: flashOut .9s ease-out forwards; }
+@keyframes flashOut { to { opacity: 0; } }
+
+/* Page modes: home (hero only), modes (cards only) */
+body[data-page="home"] #modes,
+body[data-page="home"] .site-footer { display: none; }
+body[data-page="modes"] .bomb-rig,
+body[data-page="modes"] .hero-actions,
+body[data-page="modes"] .hero-stats,
+body[data-page="modes"] .hero-media { display: none; }
+body[data-page="modes"] .hero { min-height: 0; height: auto; padding-top: calc(var(--topbar-h) + 24px); overflow: visible; }
+body[data-page="modes"] .hero-inner { display: block; padding: 0; }
+body[data-page="modes"] .player-card { margin-top: 0; }
+body[data-page="modes"] #modes { padding-top: 40px; }
+body[data-page="home"] .nav-cta, body[data-page="modes"] .nav-links a[href^="?page"] { display: none; }
+
+/* Home fits one screen */
+@media (min-width: 701px) and (min-height: 560px) {
+  body[data-page="home"][data-view="home"] { overflow: hidden; height: 100dvh; }
+  body[data-page="home"] .hero { height: 100dvh; min-height: 0; }
+}
+.hero-inner { grid-template-columns: minmax(0, 540px) 1fr; }
+.hero-main > :nth-child(2) { animation-delay: .1s; }
+.hero-main > :nth-child(3) { animation-delay: .2s; }
+.player-card { margin-top: 0; }
+.hero-actions { margin-top: 18px; }
+.hero-actions .btn-ghost-light { min-width: 220px; }
+.guide-link {
+  flex-basis: 100%; display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: max-content;
+  margin-top: 4px; padding: 6px 0; position: relative;
+  font: 600 .86rem var(--f-display); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2);
+  transition: color .2s;
+}
+.guide-link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--amber); transform: scaleX(.25); transform-origin: left; transition: transform .35s var(--ease); }
+.guide-link:hover { color: #fff; }
+.guide-link:hover::after { transform: scaleX(1); }
+.guide-link .ico { transition: transform .3s var(--ease); }
+.guide-link:hover .ico { transform: translateX(5px); }
+
+/* ---------- The bomb ---------- */
+.bomb-rig { position: relative; justify-self: end; width: clamp(300px, 36vw, 470px); aspect-ratio: 400 / 330; animation: rise 1s .3s var(--ease) both; }
+.rig-glow { position: absolute; inset: 20% 5% -6%; background: radial-gradient(closest-side, rgba(255, 40, 40, .35), transparent); animation: glowPulse 1s ease-in-out infinite; }
+.rig-body { position: absolute; inset: 0; }
+.rig-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .6)); }
+.rig-current path { stroke-dasharray: 8 60; animation: flow 1.6s linear infinite; opacity: .85; }
+.rig-current path:nth-child(2) { animation-delay: -.4s; }
+.rig-current path:nth-child(3) { animation-delay: -.8s; }
+.rig-current path:nth-child(4) { animation-delay: -1.2s; }
+.rig-clock {
+  position: absolute; left: 23%; top: 36%; width: 54%; height: 32%;
+  display: flex; flex-direction: column; gap: 6%; padding: 4% 5%;
+  background: linear-gradient(160deg, #2c3138, #12161b 60%, #0b0d10);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), inset 0 0 0 1px rgba(0, 0, 0, .8), 0 10px 24px rgba(0, 0, 0, .7);
+}
+.screw { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(45deg, transparent 42%, #222 42% 58%, transparent 58%), radial-gradient(circle at 35% 35%, #d9dde2, #6d737a); }
+.screw.tl { left: 5px; top: 5px; } .screw.tr { right: 5px; top: 5px; } .screw.bl { left: 5px; bottom: 5px; } .screw.br { right: 5px; bottom: 5px; }
+.clock-top { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+.clock-led { width: 8px; height: 8px; border-radius: 50%; background: #ff2020; box-shadow: 0 0 8px #ff2020, 0 0 16px rgba(255, 32, 32, .6); animation: blink 1s steps(2) infinite; }
+.clock-label { font: 700 clamp(.5rem, .7vw, .66rem) var(--f-display); letter-spacing: .18em; color: #ff6a6a; }
+.clock-label.dim { margin-left: auto; color: #6b737e; }
+.clock-lcd {
+  position: relative; flex: 1; display: grid; place-items: center;
+  background: #0a0101; border-radius: 3px;
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 20px rgba(255, 0, 0, .18);
+  font: 900 clamp(1.25rem, 2.5vw, 2.25rem)/1 var(--f-lcd); font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.clock-lcd::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .25) 0 1px, transparent 1px 3px); pointer-events: none; }
+.lcd-ghost, .lcd-val { grid-area: 1 / 1; white-space: nowrap; }
+.lcd-ghost { color: rgba(255, 40, 40, .07); }
+.lcd-val { color: #ff2a2a; text-shadow: 0 0 6px rgba(255, 30, 30, .9), 0 0 18px rgba(255, 30, 30, .6); animation: lcdFlicker 5s steps(1) infinite; }
+.clock-lcd small { font-size: .55em; margin-left: .12em; }
+.bomb-rig.rig-urgent .rig-body { animation: jitter .12s linear infinite; }
+.bomb-rig.rig-urgent .clock-led { animation-duration: .3s; }
+.bomb-rig.rig-urgent .rig-glow { animation-duration: .35s; }
+
+/* Explosion */
+.boom { position: absolute; inset: -35%; pointer-events: none; display: grid; place-items: center; z-index: 3; }
+.boom > span { position: absolute; border-radius: 50%; opacity: 0; aspect-ratio: 1; height: auto !important; }
+.boom-flash { width: 95%; height: 120%; background: radial-gradient(circle, #fff 0%, #fff6c4 18%, rgba(255, 170, 60, .6) 38%, transparent 62%); }
+.boom-fire { width: 70%; height: 85%; background: radial-gradient(circle at 50% 55%, #fff8d6 0 10%, #ffd04a 22%, #ff7a1a 40%, #d42a0c 56%, rgba(90, 15, 5, .6) 66%, transparent 74%); }
+.boom-ring { width: 45%; height: 45%; box-shadow: 0 0 0 3px rgba(255, 220, 140, .6), 0 0 50px 10px rgba(255, 140, 40, .45), inset 0 0 40px rgba(255, 180, 80, .4); }
+.boom-smoke { width: 85%; height: 105%; background: radial-gradient(circle, rgba(70, 64, 60, .85) 0 28%, rgba(40, 36, 34, .5) 46%, transparent 66%); }
+.bomb-rig.blasting .rig-body, .bomb-rig.blasting .rig-glow { animation: rigGone .32s ease-in forwards; }
+.bomb-rig.blasting .boom-flash { animation: bFlash .55s ease-out both; }
+.bomb-rig.blasting .boom-fire { animation: bFire 1s cubic-bezier(.2, .8, .3, 1) both; }
+.bomb-rig.blasting .boom-ring { animation: bRing .8s ease-out both; }
+.bomb-rig.blasting .boom-ring.r2 { animation-delay: .12s; }
+.bomb-rig.blasting .boom-smoke { animation: bSmoke 1.7s .15s ease-out both; }
+.bomb-rig.rearm .rig-body, .bomb-rig.rearm .rig-glow { animation: pop .55s var(--spring) both; }
+
+@keyframes flow { to { stroke-dashoffset: -68; } }
+@keyframes glowPulse { 50% { opacity: .45; } }
+@keyframes lcdFlicker { 0%, 100% { opacity: 1; } 91% { opacity: .72; } 92% { opacity: 1; } 96% { opacity: .85; } 97% { opacity: 1; } }
+@keyframes jitter { 25% { transform: translate(1px, -1px); } 50% { transform: translate(-1px, 1px); } 75% { transform: translate(1px, 1px); } }
+@keyframes rigGone { 30% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(.4); opacity: 0; } }
+@keyframes bFlash { 0% { opacity: 1; transform: scale(.25); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes bFire { 0% { opacity: 1; transform: scale(.08); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
+@keyframes bRing { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes bSmoke { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: .9; } 100% { opacity: 0; transform: scale(1.7) translateY(-18%); } }
+
+/* Guide page */
+body[data-page="guide"] .topbar { background: rgba(7, 9, 13, .94); box-shadow: 0 1px 0 var(--line); }
+.guide-page { padding-top: calc(var(--topbar-h) - 20px); }
+
+@media (max-width: 960px) {
+  .hero-inner { grid-template-columns: 1fr; }
+  .bomb-rig { order: -1; justify-self: center; width: min(78vw, 360px); }
+  body[data-page="guide"] .nav-links { display: flex; gap: 18px; }
+}
+@media (max-width: 700px) {
+  body[data-page="home"] .hero-stats { display: none; }
+  body[data-page="home"] .hero { min-height: 100svh; }
+  .bomb-rig { width: min(72vw, 300px); margin-bottom: 4px; }
+  .hero-inner { gap: 18px; align-content: start; }
+  .hero-actions .btn-ghost-light { min-width: 0; }
+  .guide-link { margin-inline: auto; }
+  body[data-page="guide"] .nav-links { display: none; }
+}
