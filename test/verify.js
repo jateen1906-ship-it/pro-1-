@@ -98,6 +98,17 @@ ar.cutWire(ar.saboteurId, wrong);
 assert.equal(ar.result, 'DEFUSED', 'saboteur caught by anti-tamper');
 console.log('✓ Saboteur cannot win by cutting the rigged wire themselves');
 
+// 3d. Capacity guard refuses new rooms when full
+const { config } = await import('../src/config.js');
+const g4 = new GameManager();
+const saved = config.limits.maxRooms;
+config.limits.maxRooms = 2;
+g4.createRoom('c1', 'A', '🦊'); g4.createRoom('c2', 'B', '🦊');
+assert.ok(g4.capacityError(), 'capacity error at room limit');
+config.limits.maxRooms = saved;
+assert.equal(g4.capacityError(), null);
+console.log('✓ Overload protection');
+
 // 4. Input sanitisation
 assert.equal(cleanName('  <b>Evil</b>‮  '), '<b>Evil</b>');
 assert.ok(cleanName(42).startsWith('Agent_'));

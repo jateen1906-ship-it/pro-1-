@@ -36,5 +36,12 @@ export const config = {
     maxPlayers: 10,
     availableWires: ['red', 'blue', 'green', 'yellow', 'purple'],
     reconnectGraceMs: parseInt(process.env.RECONNECT_GRACE_MS || '20000', 10)
+  },
+
+  // Overload protection (defaults sized for a 512 MB free instance)
+  limits: {
+    maxConnections: parseInt(process.env.MAX_CONNECTIONS || '600', 10),
+    maxRooms: parseInt(process.env.MAX_ROOMS || '250', 10),
+    maxMemoryMb: parseInt(process.env.MAX_MEMORY_MB || '400', 10)
   }
 };

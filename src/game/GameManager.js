@@ -116,6 +116,15 @@ export class GameManager {
     this.rooms.delete(code);
   }
 
+  /** Returns an error message if the server is too busy for a new room, else null. */
+  capacityError() {
+    const memMb = process.memoryUsage().rss / 1048576;
+    if (this.rooms.size >= config.limits.maxRooms || memMb >= config.limits.maxMemoryMb) {
+      return 'Servers are packed right now! Please try again in a minute. 🔥';
+    }
+    return null;
+  }
+
   getStats() {
     let players = 0;
     for (const r of this.rooms.values()) players += r.humanCount();

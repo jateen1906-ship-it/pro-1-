@@ -188,8 +188,14 @@ function initSocket() {
     if (state.currentRoom) showOverlay(true, 'RECONNECTING...', 'Hold tight — your seat is saved for a few seconds.');
   });
 
-  s.on('connect_error', () => {
+  s.on('connect_error', (err) => {
     setConnectionStatus('connecting');
+    if (err && err.message === 'server_busy') {
+      showOverlay(true, 'SERVERS ARE PACKED 🔥', 'So many agents online! Retrying automatically in a few seconds...', false);
+      // Middleware rejections are not retried by socket.io automatically
+      setTimeout(() => { if (!s.connected) s.connect(); }, 6000 + Math.random() * 6000);
+      return;
+    }
     if (!state.everConnected) {
       showOverlay(true, 'CONNECTING TO SERVER', 'Waking up the server — this can take up to 30 seconds on first load.', true);
     }

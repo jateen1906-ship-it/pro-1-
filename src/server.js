@@ -67,12 +67,27 @@ if (config.redis.enabled) {
   }
 }
 
+// Turn away new connections politely when the instance is saturated
+io.use((socket, next) => {
+  const memMb = process.memoryUsage().rss / 1048576;
+  if (io.engine.clientsCount > config.limits.maxConnections || memMb >= config.limits.maxMemoryMb + 50) {
+    const err = new Error('server_busy');
+    err.data = { busy: true };
+    return next(err);
+  }
+  next();
+});
+
 // ---------- REST ----------
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
     uptime: process.uptime(),
     activeRooms: gameManager.rooms.size,
+    players: gameManager.getStats().players,
+    connections: io.engine.clientsCount,
+    memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+    atCapacity: Boolean(gameManager.capacityError()),
     timestamp: new Date().toISOString()
   });
 });
@@ -149,6 +164,8 @@ io.on('connection', (socket) => {
   };
 
   on('create_room', ({ playerName, avatar, isPublic = true }, cb) => {
+    const busy = gameManager.capacityError();
+    if (busy) return reply(cb, { success: false, error: busy });
     leaveCurrentRoom(socket);
     const name = cleanName(playerName);
     const room = gameManager.createRoom(socket.id, name, cleanAvatar(avatar), isPublic !== false);
@@ -165,6 +182,8 @@ io.on('connection', (socket) => {
     const isNew = !room;
 
     if (isNew) {
+      const busy = gameManager.capacityError();
+      if (busy) return reply(cb, { success: false, error: busy });
       room = gameManager.createRoom(socket.id, name, av, true);
     } else if (!gameManager.joinRoom(room, socket.id, name, av)) {
       return reply(cb, { success: false, error: 'Room filled up. Try again!' });
@@ -178,6 +197,8 @@ io.on('connection', (socket) => {
   });
 
   on('practice_match', ({ playerName, avatar }, cb) => {
+    const busy = gameManager.capacityError();
+    if (busy) return reply(cb, { success: false, error: busy });
     leaveCurrentRoom(socket);
     const room = gameManager.createPracticeRoom(socket.id, cleanName(playerName), cleanAvatar(avatar));
     socket.join(room.code);
