@@ -3,14 +3,14 @@ import { RuleEngine, WIRE_COLORS } from './RuleEngine.js';
 const BOT_NAMES = ['Nova', 'Bolt', 'Pixel', 'Echo', 'Rook', 'Zed', 'Juno', 'Mako', 'Vex', 'Orbit', 'Sable', 'Kilo'];
 const BOT_AVATARS = ['🤖', '👾', '🎯', '⚡'];
 
-const CHATTER_DEFUSER = ['Reading my manual now...', 'Anyone have the first wire?', 'Cross-check before cutting!', 'Hmm, something doesn\'t add up 🤨'];
-const CHATTER_SABOTEUR = ['Trust me on this one.', 'My manual is pretty clear 👀', 'Hurry, we\'re running out of time!', 'Someone else is lying, not me.'];
+const CHATTER_DEFUSER = ['Anyone have the first wire?', 'Hold on, compare first.', "Something doesn't add up.", 'Who has the count?'];
+const CHATTER_SABOTEUR = ['Trust me on this one.', 'Mine is pretty clear.', "We're running out of time!", "It's not me, check the others."];
 
 let botCounter = 0;
 
 export function makeBot(existingNames) {
-  const free = BOT_NAMES.filter(n => !existingNames.has(`🤖 ${n}`));
-  const name = `🤖 ${free.length ? free[Math.floor(Math.random() * free.length)] : `Bot${++botCounter}`}`;
+  const free = BOT_NAMES.filter(n => !existingNames.has(n));
+  const name = free.length ? free[Math.floor(Math.random() * free.length)] : `Bot${++botCounter}`;
   return {
     id: `bot_${Date.now().toString(36)}_${(++botCounter).toString(36)}`,
     name,
@@ -65,7 +65,7 @@ export class BotDirector {
       const lines = a.sayClues || [];
       let t = rand(1200, 4500);
       lines.forEach(line => {
-        this.later(t, () => this.say(bot, `📜 ${line}`));
+        this.later(t, () => this.say(bot, line));
         t += rand(2500, 4500);
       });
       // Bot engineer scans someone mid-round and reports honestly
@@ -74,7 +74,7 @@ export class BotDirector {
           const targets = Array.from(this.room.players.values()).filter(p => p.id !== bot.id);
           const target = targets[Math.floor(Math.random() * targets.length)];
           const res = target && this.room.scanPlayer(bot.id, target.id);
-          if (res) this.say(bot, `🔬 I'm the Engineer. Scanned ${res.target.name}: ${res.tampered ? 'TAMPERED ⚠️' : 'CLEAN ✅'}`, true);
+          if (res) this.say(bot, `Engineer here. I scanned ${res.target.name}: ${res.tampered ? 'FAKE manual' : 'clean'}.`, true);
         });
       }
       if (Math.random() < 0.6) {
@@ -110,7 +110,7 @@ export class BotDirector {
     });
     if (knower && Math.random() < 0.4) {
       const wire = RuleEngine.solveNext(room.playerAssignments[knower.id].clueObjects, cut, wireCount);
-      this.say(knower, `My manual says ${wire.toUpperCase()} is next. Cutting! ✂️`, true);
+      this.say(knower, `My page says ${wire.toUpperCase()} is next. Cutting it.`, true);
       this.later(900, () => room.cutWire(knower.id, wire));
       this.nextActAt = Date.now() + 5000;
       return;
@@ -123,7 +123,7 @@ export class BotDirector {
         !RuleEngine.solveNext(room.playerAssignments[b.id]?.clueObjects || [], cut, wireCount));
       if (follower) {
         const caller = room.players.get(call.fromId);
-        this.say(follower, `Going with ${caller ? caller.name : 'the call'} — cutting ${call.wire.toUpperCase()}!`, true);
+        this.say(follower, `Going with ${caller ? caller.name : 'that'}, cutting ${call.wire.toUpperCase()}.`, true);
         this.lastCall = null;
         this.later(900, () => room.cutWire(follower.id, call.wire));
         this.nextActAt = Date.now() + 5000;

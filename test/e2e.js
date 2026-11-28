@@ -75,7 +75,7 @@ async function main() {
 
   // Saboteur's screen marks the fake rule; defusers' screens never mention it
   const sabEntry = [...roles.entries()].find(([, r]) => r.isSaboteur);
-  assert.ok(sabEntry[1].clues[0].includes('FAKE'), 'saboteur sees which rule is fake');
+  assert.ok(/fake/i.test(sabEntry[1].clues[0]), 'saboteur sees which rule is fake');
   assert.ok(!('clueObjects' in sabEntry[1]), 'structured clues never sent to clients');
 
   // A defuser cuts wires until the round ends; outcome must be consistent
@@ -104,7 +104,7 @@ async function main() {
   // Practice mode: solo player + 3 bots, bots talk and the round resolves on its own
   const solo = await new Promise(res => { const s = io(URL, { transports: ['websocket'] }); s.on('connect', () => res(s)); });
   clients.push(solo);
-  const botChat = new Promise(res => solo.on('new_chat', m => { if (m.senderName.startsWith('🤖')) res(m); }));
+  const botChat = new Promise(res => solo.on('new_chat', m => { if (String(m.senderId).startsWith('bot_')) res(m); }));
   const soloStart = waitFor(solo, 'game_started');
   const practice = await ack(solo, 'practice_match', { playerName: 'Solo', avatar: '🎯' });
   assert.ok(practice.success && practice.room.players.length === 4, 'practice room has 3 bots');

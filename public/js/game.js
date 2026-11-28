@@ -290,7 +290,7 @@ function initSocket() {
     showView('playing');
     sound.armed();
 
-    $('lastActionNotice').textContent = 'DEFUSAL ACTIVE: Cross-check rules before cutting!';
+    $('lastActionNotice').textContent = 'Clock is running. Compare manuals before you cut.';
     $('ledArmed').classList.add('active');
     $('ledSafe').classList.remove('active');
     startClock();
@@ -316,8 +316,8 @@ function initSocket() {
     const ticker = $('lastActionNotice');
     ticker.replaceChildren(el('span', correct ? 'text-green' : 'text-red',
       correct
-        ? `✓ ${cutByName} cut ${wire.toUpperCase()} (SAFE). ${cutsRemaining} cut${cutsRemaining === 1 ? '' : 's'} remaining!`
-        : `⚠ ${cutByName} cut ${wire.toUpperCase()}! WRONG WIRE!`));
+        ? `${cutByName} cut ${wire.toUpperCase()} — safe. ${cutsRemaining} to go.`
+        : `${cutByName} cut ${wire.toUpperCase()} — wrong wire.`));
     ticker.classList.remove('flash');
     void ticker.offsetWidth;
     ticker.classList.add('flash');
@@ -437,10 +437,10 @@ function checkHostStatus() {
   const note = $('lobbyWaitingNote');
   if (state.isHost) {
     note.textContent = count < minPlayers
-      ? 'Alone? Tap 🤖 ADD BOT to play right now — or share the code with friends.'
+      ? 'Nobody here yet. Add a bot to start now, or send the code to a friend.'
       : `${count} agents ready${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}. Real players who join replace bots.`;
   } else {
-    note.textContent = 'Waiting for the host to launch the mission...';
+    note.textContent = 'Waiting for the host to start…';
   }
 }
 
@@ -451,7 +451,7 @@ function updateLobbyUI() {
   const max = room.maxPlayers || 10;
 
   $('displayRoomCode').textContent = room.code;
-  $('lobbyPlayerCount').textContent = `${room.players.length} / ${max} AGENTS`;
+  $('lobbyPlayerCount').textContent = `${room.players.length} / ${max} players`;
 
   const list = $('lobbyPlayerList');
   const frag = document.createDocumentFragment();
@@ -461,7 +461,7 @@ function updateLobbyUI() {
     card.append(
       el('span', 'pod-avatar', p.avatar || '👤'),
       el('span', 'pod-name', p.name + (p.id === state.socket.id ? ' (you)' : '')),
-      p.id === room.hostId ? el('span', 'pod-host-pill', '👑 HOST')
+      p.id === room.hostId ? el('span', 'pod-host-pill', 'HOST')
         : p.isBot ? el('span', 'pod-ready-pill pod-bot-pill', 'BOT') : el('span', 'pod-ready-pill', 'READY')
     );
     frag.appendChild(card);
@@ -540,7 +540,7 @@ function renderProfile() {
   const winPct = d.games ? Math.round((d.wins / d.games) * 100) : 0;
   $('profileStats').textContent = d.games
     ? `${d.games} games · ${winPct}% wins · 🛡️ ${d.defWins}/${d.defGames} · 😈 ${d.sabWins}/${d.sabGames}`
-    : 'New agent — play your first round!';
+    : 'Play your first round';
   const streak = progress.dailyStreak;
   $('profileStreak').textContent = streak ? `🔥 ${streak}` : '';
   $('dailySub').textContent = progress.data.daily.last === new Date().toISOString().slice(0, 10)
@@ -703,9 +703,10 @@ async function copyInviteLink() {
   const ok = await copyText(text);
   const btn = $('copyInviteLinkBtn');
   if (ok) {
-    btn.textContent = '✓ COPIED!';
+    const lbl = btn.querySelector('.lbl');
+    if (lbl) lbl.textContent = 'Copied';
     btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = '📋 COPY INVITE'; btn.classList.remove('copied'); }, 2000);
+    setTimeout(() => { if (lbl) lbl.textContent = 'Copy invite'; btn.classList.remove('copied'); }, 2000);
     toast('Invite copied — paste it to your friends!', 'success', 2200);
   } else {
     toast(`Share this room code: ${code}`, 'info', 5000);
@@ -747,11 +748,11 @@ function renderRoleBriefing(data) {
 
   card.className = `role-reveal-box ${data.isSaboteur ? 'role-saboteur' : 'role-defuser'} reveal-in`;
   if (data.isEngineer) card.classList.add('role-engineer');
-  $('roleBadge').textContent = data.isSaboteur ? '💀 TOP SECRET: INSIDE SABOTEUR'
-    : data.isEngineer ? '🔬 CLEARANCE: FIELD ENGINEER' : '🛡️ CLEARANCE: SQUAD DEFUSER';
+  $('roleBadge').textContent = data.isSaboteur ? 'Your role · secret'
+    : data.isEngineer ? 'Your role · engineer' : 'Your role · defuser';
   title.textContent = data.isSaboteur
-    ? (data.saboteurCount > 1 ? 'YOU ARE A SABOTEUR' : 'YOU ARE THE SABOTEUR')
-    : data.isEngineer ? 'YOU ARE THE ENGINEER' : 'YOU ARE A DEFUSER';
+    ? (data.saboteurCount > 1 ? "You're a saboteur" : "You're the saboteur")
+    : data.isEngineer ? "You're the engineer" : "You're a defuser";
   title.style.color = data.isSaboteur ? 'var(--destructive)' : 'var(--success)';
   $('roleObjective').textContent = data.objective || '';
 
@@ -821,17 +822,17 @@ function renderDebrief(data) {
   if (data.result === 'DEFUSED') {
     sound.defuseVictory();
     banner.className = 'debrief-hero-banner victory';
-    title.textContent = 'BOMB DEFUSED!';
+    title.textContent = 'Bomb defused';
     particles.confetti();
   } else if (data.result === 'ABORTED') {
     banner.className = 'debrief-hero-banner aborted';
-    title.textContent = 'MISSION ABORTED';
+    title.textContent = 'Round cancelled';
   } else {
     sound.explosion();
     particles.shakeScreen(20, 800);
     particles.explode();
     banner.className = 'debrief-hero-banner defeat';
-    title.textContent = 'MISSION FAILED: BOOM!';
+    title.textContent = 'Boom.';
   }
   $('debriefReason').textContent = data.reason || '';
 
@@ -926,8 +927,8 @@ async function refreshOnlineCount() {
     const res = await fetch(`${SERVER_URL}/api/stats`, { cache: 'no-store' });
     const { players = 0 } = await res.json();
     $('onlineCountLabel').textContent = players > 0
-      ? `${players} agent${players === 1 ? '' : 's'} in squads right now`
-      : 'Match with random players';
+      ? `${players} player${players === 1 ? '' : 's'} online now`
+      : 'Jump into a public game';
   } catch { /* offline — keep default label */ }
   onlineTimer = setTimeout(refreshOnlineCount, 20000);
 }
@@ -958,7 +959,7 @@ function setupUI() {
   const soundBtn = $('soundToggleBtn');
   if (storage.get('ds_muted') === '1') sound.enabled = false;
   const syncSoundBtn = () => {
-    soundBtn.textContent = sound.enabled ? '🔊' : '🔇';
+    soundBtn.classList.toggle('muted', !sound.enabled);
     soundBtn.setAttribute('aria-pressed', String(sound.enabled));
     soundBtn.setAttribute('aria-label', sound.enabled ? 'Mute sound' : 'Unmute sound');
   };
@@ -1049,7 +1050,7 @@ function setupUI() {
   });
   if (storage.get('ds_tutorial') !== 'done' && progress.data.games === 0) {
     practiceBtn.classList.add('pulse-hint');
-    $('practiceSub').textContent = '👈 New? Start here (quick tutorial)';
+    $('practiceSub').textContent = 'New here? Start with this';
   }
 
   // Tutorial controls

@@ -2,6 +2,7 @@ import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
+import compression from 'compression';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { config } from './config.js';
@@ -32,6 +33,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(compression());
 app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(PUBLIC_DIR, {

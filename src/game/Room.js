@@ -177,9 +177,9 @@ export class Room {
 
     const saboteursLeft = this.saboteurIds.filter(s => this.players.has(s)).length;
     if (wasSaboteur && saboteursLeft === 0) {
-      this.endGame('DEFUSED', 'The Saboteur fled the scene! Bomb safely disarmed. Defusers win!');
+      this.endGame('DEFUSED', 'The saboteur left the game. Defusers win.');
     } else if (this.players.size < config.game.minPlayers) {
-      this.endGame('ABORTED', 'Too many agents disconnected. Mission aborted.');
+      this.endGame('ABORTED', 'Too many players left, so the round was cancelled.');
     }
   }
 
@@ -320,7 +320,7 @@ export class Room {
       this.emit('clock_tick', { timer: this.timer, endsAt: this.endsAt, serverNow: Date.now() });
 
       if (this.timer <= 0) {
-        this.endGame('EXPLODED', 'Time expired! The bomb detonated. Saboteur wins!');
+        this.endGame('EXPLODED', 'Time ran out and the bomb went off. Saboteur wins.');
       } else {
         this.bots.tick();
       }
@@ -336,7 +336,7 @@ export class Room {
     this.scanUsed = true;
     const tampered = this.isSaboteur(targetId);
     this.emitTo(engineerId, 'scan_result', { targetId, targetName: target.name, tampered });
-    this.broadcastChat(SYSTEM, '🔬 The Engineer just used their scanner on someone...');
+    this.broadcastChat(SYSTEM, 'The engineer just used their scanner.');
     return { target, tampered };
   }
 
@@ -374,13 +374,13 @@ export class Room {
     this.bots.onCut();
 
     if (this.isSaboteur(socketId) && !isCorrect) {
-      this.endGame('DEFUSED', `ANTI-TAMPER TRIGGERED! ${player.name} — a Saboteur — tried to cut ${wireColor.toUpperCase()} and got caught red-handed. Defusers win!`);
+      this.endGame('DEFUSED', `Caught! ${player.name} was a saboteur and tried to cut ${wireColor.toUpperCase()}. The tamper sensor tripped. Defusers win.`);
     } else if (isForbidden) {
-      this.endGame('EXPLODED', `BOOM! ${player.name} cut the FORBIDDEN ${wireColor.toUpperCase()} wire! Instant detonation. Saboteurs win!`);
+      this.endGame('EXPLODED', `${player.name} cut ${wireColor.toUpperCase()}, the rigged wire. Saboteurs win.`);
     } else if (!isCorrect) {
-      this.endGame('EXPLODED', `BOOM! Wrong sequence! ${player.name} cut ${wireColor.toUpperCase()} out of order. Saboteurs win!`);
+      this.endGame('EXPLODED', `${player.name} cut ${wireColor.toUpperCase()} out of order. Saboteurs win.`);
     } else if (this.cutWires.length === this.puzzle.cutsNeeded) {
-      this.endGame('DEFUSED', `MISSION ACCOMPLISHED! All ${this.puzzle.cutsNeeded} disarm wires severed in perfect sequence. Defusers win!`);
+      this.endGame('DEFUSED', `All ${this.puzzle.cutsNeeded} wires cut in the right order. Defusers win.`);
     }
   }
 
