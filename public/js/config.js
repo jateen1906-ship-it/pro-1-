@@ -13,3 +13,5 @@
  */
 window.SERVER_URL = window.SERVER_URL || '';
 window.SHARE_URL = window.SHARE_URL || '';
+// PROMO_URL: page linked from shared results ("We defused it in 12s"). Points at the itch.io page to grow its ranking.
+window.PROMO_URL = window.PROMO_URL || 'https://jateen1906-ship-it.itch.io/defuse-saboteur';

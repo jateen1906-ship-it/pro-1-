@@ -558,7 +558,7 @@ function renderProfile() {
 function shareText() {
   const r = state.lastResult;
   if (!r) return '';
-  const base = window.SHARE_URL || `${window.location.origin}${window.location.pathname}`;
+  const base = window.PROMO_URL || window.SHARE_URL || `${window.location.origin}${window.location.pathname}`;
   const outcome = r.result === 'DEFUSED'
     ? `✅ We DEFUSED the bomb in ${r.elapsed}s`
     : r.result === 'EXPLODED' ? `💥 We EXPLODED after ${r.elapsed}s` : '⚠️ Mission aborted';
