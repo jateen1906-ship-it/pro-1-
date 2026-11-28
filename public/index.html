@@ -30,10 +30,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
-  <link rel="preload" as="font" href="assets/fonts/dseg7-bi.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="image" href="assets/img/hero-wires.webp" media="(min-width: 701px)" type="image/webp">
   <link rel="preload" as="image" href="assets/img/hero-wires-sm.webp" media="(max-width: 700px)" type="image/webp">
-  <link rel="stylesheet" href="css/style.css?v=1.8.1">
+  <link rel="stylesheet" href="css/style.css?v=1.9.0">
 
   <script type="application/ld+json">
   {
@@ -189,21 +188,11 @@
               </div>
             </div>
 
-            <div class="bomb-cam" id="bombRig" aria-hidden="true">
-              <div class="cam-feed">
-                <picture>
-                  <source media="(max-width: 700px)" srcset="assets/img/bomb-feed-sm.webp">
-                  <img class="cam-img" src="assets/img/bomb-feed.webp" alt="" width="1280" height="900" decoding="async">
-                </picture>
-                <div class="cam-lcd"><span class="lcd-ghost">88:88</span><span class="lcd-val"><span id="heroTimer">45</span>:<span id="heroCs">00</span></span></div>
-                <span class="cam-glow"></span>
-                <span class="cam-noise"></span><span class="cam-scan"></span><span class="cam-vignette"></span>
-                <div class="cam-hud">
-                  <span class="cam-rec"><i></i>REC</span>
-                  <span class="cam-name">CAM 02 · DEVICE ROOM</span>
-                  <span class="cam-time" id="camClock">00:00:00</span>
-                </div>
-                <div class="cam-lost"><span>SIGNAL LOST</span></div>
+            <div class="bomb-cam bomb-plain" id="bombRig" aria-hidden="true">
+              <span class="plain-shadow"></span>
+              <div class="plain-wrap">
+                <img class="plain-bomb" src="assets/img/bomb.webp" alt="" width="720" height="695" decoding="async">
+                <span class="fuse-spark"><b></b><i></i><i></i><i></i><i></i><i></i></span>
               </div>
               <div class="boom">
                 <img class="boom-img b1" src="assets/img/fireball.webp" alt="" width="900" height="788" loading="lazy">
@@ -486,7 +475,7 @@
       <div class="footer-inner">
         <span class="footer-brand"><img src="assets/icon.svg" width="22" height="22" alt=""> DEFUSE: SABOTEUR</span>
         <span>Free browser party game · Best with friends on voice chat</span>
-        <span class="footer-credit">Photos from Pexels · Bomb photo by Alexandre Dulaunoy, <a href="https://commons.wikimedia.org/wiki/File:A_bomb_or_an_IED_(12249197884).jpg" rel="noopener">CC BY-SA 2.0</a></span>
+        <span class="footer-credit">Photos from Pexels</span>
       </div>
     </footer>
   </div>
@@ -524,6 +513,6 @@
 
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/game.js?v=1.8.1"></script>
+  <script type="module" src="js/game.js?v=1.9.0"></script>
 </body>
 </html>

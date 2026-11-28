@@ -1307,7 +1307,7 @@ function setupHomeFx() {
     blasting = true;
     rig.classList.remove('rearm', 'rig-urgent');
     rig.classList.add('blasting');
-    timer.textContent = '00'; cs.textContent = '00'; lastText = '';
+    if (timer && cs) { timer.textContent = '00'; cs.textContent = '00'; lastText = ''; }
     const r = rig.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;

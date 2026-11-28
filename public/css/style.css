@@ -1153,3 +1153,26 @@ body[data-page="modes"] .bomb-cam { display: none; }
 body[data-page="modes"] .hero { display: none; }
 body[data-page="modes"] #modes { padding-top: calc(var(--topbar-h) + 28px); }
 body[data-page="modes"] #modes .section-head { margin-bottom: 24px; }
+
+/* v1.9 — plain round bomb with a live fuse */
+.bomb-plain { width: clamp(280px, 30vw, 440px); }
+.plain-wrap { position: relative; transform-origin: 45% 90%; animation: bombIdle 3.2s ease-in-out infinite; }
+.plain-bomb { width: 100%; height: auto; filter: drop-shadow(0 24px 40px rgba(0, 0, 0, .7)) drop-shadow(0 0 30px rgba(255, 120, 40, .12)); }
+.plain-shadow { position: absolute; left: 8%; right: 30%; bottom: -6%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .7), transparent); animation: shadowIdle 3.2s ease-in-out infinite; }
+.fuse-spark { position: absolute; left: 99%; top: 26%; width: 0; height: 0; }
+.fuse-spark b { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle, #fff 0 12%, #ffe27a 22%, #ff9a2a 42%, rgba(255, 70, 20, .5) 60%, transparent 72%); animation: sparkFlicker .12s steps(2) infinite alternate; mix-blend-mode: screen; }
+.fuse-spark i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #ffd25a; box-shadow: 0 0 6px #ff9a2a; animation: sparkFly .7s ease-out infinite; }
+.fuse-spark i:nth-of-type(1) { --dx: 34px; --dy: -30px; }
+.fuse-spark i:nth-of-type(2) { --dx: 42px; --dy: 8px; animation-delay: .14s; }
+.fuse-spark i:nth-of-type(3) { --dx: 10px; --dy: -44px; animation-delay: .28s; }
+.fuse-spark i:nth-of-type(4) { --dx: 30px; --dy: 30px; animation-delay: .42s; }
+.fuse-spark i:nth-of-type(5) { --dx: -14px; --dy: -36px; animation-delay: .56s; }
+.bomb-plain.blasting .plain-wrap, .bomb-plain.blasting .plain-shadow { animation: rigGone .3s ease-in forwards; }
+.bomb-plain.rearm .plain-wrap { animation: pop .55s var(--spring) both, bombIdle 3.2s .55s ease-in-out infinite; }
+.bomb-plain .boom { inset: -40%; }
+@keyframes bombIdle { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(2deg) translateY(-10px); } }
+@keyframes shadowIdle { 50% { transform: scale(.88); opacity: .7; } }
+@keyframes sparkFlicker { from { transform: scale(.8); opacity: .85; } to { transform: scale(1.15); opacity: 1; } }
+@keyframes sparkFly { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+@media (max-width: 960px) { .bomb-plain { width: min(56vw, 300px); } }
+@media (max-width: 700px) { .bomb-plain { width: min(50vw, 220px); margin: 6px auto 8px; } }
