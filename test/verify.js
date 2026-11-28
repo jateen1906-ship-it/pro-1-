@@ -5,35 +5,39 @@ import { cleanName, cleanAvatar, cleanCode, cleanChat } from '../src/utils/valid
 
 console.log('🧪 DEFUSE: SABOTEUR unit tests');
 
-// 1. Puzzle invariants (many random runs)
-for (let run = 0; run < 500; run++) {
+// 1. Puzzle invariants + the true clues alone always solve the bomb
+const fakeTypes = new Set();
+for (let run = 0; run < 1000; run++) {
   for (const wires of [4, 5]) {
     const p = RuleEngine.generatePuzzle(4, wires);
     assert.equal(p.activeWires.length, wires);
-    assert.equal(p.safeCutSequence.length, 3);
-    assert.equal(new Set(p.safeCutSequence).size, 3, 'sequence must not repeat wires');
-    assert.equal(p.forbiddenWires.length, 1);
-    assert.ok(!p.safeCutSequence.includes(p.forbiddenWires[0]), 'forbidden wire cannot be in safe sequence');
+    assert.ok(p.cutsNeeded >= 2 && p.cutsNeeded <= wires - 1);
+    assert.equal(new Set(p.safeCutSequence).size, p.cutsNeeded, 'no repeated wires');
+    assert.ok(!p.safeCutSequence.includes(p.forbiddenWires[0]), 'rigged wire not in sequence');
+    assert.deepEqual(RuleEngine.solveAll(p.trueClues, wires), p.safeCutSequence, 'true clues solve the bomb');
+    p.trueClues.forEach(c => assert.ok(RuleEngine.isTrue(c, p), `true clue is true: ${c.text}`));
+    assert.ok(!RuleEngine.isTrue(p.fakeClue, p), `fake clue is false: ${p.fakeClue.text}`);
+    fakeTypes.add(p.fakeClue.type);
   }
 }
-console.log('✓ Puzzle invariants hold over 1000 puzzles');
+assert.ok(fakeTypes.size >= 5, 'variety of fake clue types');
+console.log(`✓ 2000 puzzles valid & solvable; ${fakeTypes.size} kinds of fake rules`);
 
-// 2. Solvability: defusers together must hold every true clue, for every squad size
+// 2. Defusers together always hold enough clues, for every squad size
 for (let size = 2; size <= 10; size++) {
-  for (let run = 0; run < 50; run++) {
-    const puzzle = RuleEngine.generatePuzzle(size, 4 + (run % 2));
+  for (let run = 0; run < 60; run++) {
+    const wires = 4 + (run % 2);
+    const puzzle = RuleEngine.generatePuzzle(size, wires);
     const players = Array.from({ length: size }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
     const sab = players[run % size].id;
     const a = RuleEngine.assignPlayerClues(players, puzzle, sab);
-
     assert.equal(a[sab].isSaboteur, true);
-    const held = new Set();
+    const held = [];
     players.filter(p => p.id !== sab).forEach(p => {
-      assert.equal(a[p.id].role, 'defuser');
       assert.ok(a[p.id].clues.length >= 2, 'each defuser gets 2+ clues');
-      a[p.id].clues.forEach(c => held.add(c));
+      held.push(...a[p.id].clueObjects);
     });
-    puzzle.trueClues.forEach(c => assert.ok(held.has(c.text), `squad of ${size} missing clue: ${c.type}`));
+    assert.deepEqual(RuleEngine.solveAll(held, wires), puzzle.safeCutSequence, `squad of ${size} can solve`);
   }
 }
 console.log('✓ Every squad size (2-10) can always solve the bomb');
@@ -60,6 +64,7 @@ assert.ok(room.startBriefing());
 room.clearTimers();
 room.startGame();
 const res = gm.removePlayer('p2');
+// (if p2 was the saboteur the defusers win, otherwise the match aborts)
 assert.equal(res.deleted, false);
 assert.equal(room.state, 'ENDED');
 assert.equal(room.timerInterval, null, 'timers cleared on end');
@@ -67,6 +72,31 @@ gm.removePlayer('host1');
 assert.equal(gm.getRoom(room.code), null, 'empty room deleted');
 gm.removeRoom(priv.code);
 console.log('✓ Room lifecycle, settings validation and mid-match leave');
+
+// 3b. Bots: fill lobby, get replaced by humans, room dies with last human
+const g2 = new GameManager();
+const br = g2.createRoom('h', 'Host', '🦊');
+for (let i = 0; i < 12; i++) br.addBot();
+assert.equal(br.players.size, 10, 'bots fill to max');
+assert.ok(br.hasRoomForHuman(), 'full-of-bots room still accepts humans');
+assert.ok(g2.joinRoom(br, 'human2', 'Real', '🤖'));
+assert.equal(br.humanCount(), 2);
+assert.equal(br.players.size, 10, 'a bot was replaced');
+g2.removePlayer('h');
+assert.equal(br.hostId, 'human2', 'host passes to a human, never a bot');
+g2.removePlayer('human2');
+assert.equal(g2.getRoom(br.code), null, 'bot-only room deleted');
+console.log('✓ Bots fill lobbies and make way for real players');
+
+// 3c. Anti-tamper: saboteur cutting a wrong wire loses
+const g3 = new GameManager();
+const ar = g3.createRoom('s1', 'A', '🦊');
+g3.joinRoom(ar, 's2', 'B', '🤖');
+ar.startBriefing(); ar.clearTimers(); ar.startGame(); ar.clearTimers();
+const wrong = ar.puzzle.forbiddenWires[0];
+ar.cutWire(ar.saboteurId, wrong);
+assert.equal(ar.result, 'DEFUSED', 'saboteur caught by anti-tamper');
+console.log('✓ Saboteur cannot win by cutting the rigged wire themselves');
 
 // 4. Input sanitisation
 assert.equal(cleanName('  <b>Evil</b>‮  '), '<b>Evil</b>');

@@ -2,6 +2,7 @@ import { RuleEngine } from './RuleEngine.js';
 import { kafkaProducer } from '../events/kafkaProducer.js';
 import { dbClient } from '../db/dbClient.js';
 import { config } from '../config.js';
+import { makeBot, BotDirector } from './bots.js';
 
 export const ROOM_STATES = {
   LOBBY: 'LOBBY',
@@ -46,6 +47,7 @@ export class Room {
     this.resultReason = '';
     this.scores = { defusers: 0, saboteurs: 0 };
     this.wireStatus = {};
+    this.bots = new BotDirector(this);
   }
 
   emit(event, payload) {
@@ -64,13 +66,19 @@ export class Room {
     return this.players.size >= config.game.maxPlayers;
   }
 
-  addPlayer(id, name, avatar = '👤', isHost = false) {
+  addPlayer(id, name, avatar = '👤', isHost = false, isBot = false) {
+    // Real players bump a bot out of a full lobby
+    if (this.isFull() && !isBot && this.state === ROOM_STATES.LOBBY) {
+      const bot = Array.from(this.players.values()).find(p => p.isBot);
+      if (bot) this.players.delete(bot.id);
+    }
     if (this.isFull()) return false;
     this.players.set(id, {
       id,
       name: name || `Agent_${id.substring(0, 4)}`,
       avatar: avatar || '👤',
       isHost,
+      isBot,
       isReady: true,
       score: 0
     });
@@ -78,19 +86,62 @@ export class Room {
     return true;
   }
 
+  hasRoomForHuman() {
+    return !this.isFull() || (this.state === ROOM_STATES.LOBBY && this.botCount() > 0);
+  }
+
+  humanCount() {
+    let n = 0;
+    for (const p of this.players.values()) if (!p.isBot) n++;
+    return n;
+  }
+
+  botCount() {
+    return this.players.size - this.humanCount();
+  }
+
+  addBot() {
+    if (this.state !== ROOM_STATES.LOBBY || this.isFull()) return null;
+    const bot = makeBot(new Set(Array.from(this.players.values()).map(p => p.name)));
+    this.addPlayer(bot.id, bot.name, bot.avatar, false, true);
+    return this.players.get(bot.id);
+  }
+
+  removeBots() {
+    if (this.state !== ROOM_STATES.LOBBY) return;
+    for (const p of Array.from(this.players.values())) if (p.isBot) this.players.delete(p.id);
+  }
+
+  broadcastChat(player, message, isQuickCallout = false) {
+    this.emit('new_chat', {
+      senderId: player.id,
+      senderName: player.name,
+      senderAvatar: player.avatar,
+      message,
+      isQuickCallout,
+      timestamp: Date.now()
+    });
+  }
+
+  noteChat(senderId, text) {
+    if (this.state === ROOM_STATES.PLAYING) this.bots.noteChat(senderId, text);
+  }
+
   removePlayer(id) {
     const wasSaboteur = id === this.saboteurId;
     this.players.delete(id);
     this.touch();
 
-    if (this.hostId === id && this.players.size > 0) {
-      const nextHost = this.players.values().next().value;
-      this.hostId = nextHost.id;
-      nextHost.isHost = true;
+    if (this.hostId === id) {
+      const nextHost = Array.from(this.players.values()).find(p => !p.isBot);
+      if (nextHost) {
+        this.hostId = nextHost.id;
+        nextHost.isHost = true;
+      }
     }
 
     const inMatch = this.state === ROOM_STATES.PLAYING || this.state === ROOM_STATES.BRIEFING;
-    if (!inMatch || this.players.size === 0) return;
+    if (!inMatch || this.humanCount() === 0) return;
 
     if (wasSaboteur) {
       this.endGame('DEFUSED', 'The Saboteur fled the scene! Bomb safely disarmed. Defusers win!');
@@ -188,6 +239,7 @@ export class Room {
       wireStatus: this.wireStatus,
       cutsNeeded: this.puzzle.cutsNeeded
     });
+    this.bots.onRoundStart();
 
     if (this.timerInterval) clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
@@ -197,6 +249,8 @@ export class Room {
 
       if (this.timer <= 0) {
         this.endGame('EXPLODED', 'Time expired! The bomb detonated. Saboteur wins!');
+      } else {
+        this.bots.tick();
       }
     }, 1000);
   }
@@ -232,7 +286,11 @@ export class Room {
       cutsRemaining: this.puzzle.cutsNeeded - this.cutWires.length
     });
 
-    if (isForbidden) {
+    this.bots.onCut();
+
+    if (socketId === this.saboteurId && !isCorrect) {
+      this.endGame('DEFUSED', `ANTI-TAMPER TRIGGERED! ${player.name} — the Saboteur — tried to cut ${wireColor.toUpperCase()} and got caught red-handed. Defusers win!`);
+    } else if (isForbidden) {
       this.endGame('EXPLODED', `BOOM! ${player.name} cut the FORBIDDEN ${wireColor.toUpperCase()} wire! Instant detonation. Saboteur wins!`);
     } else if (!isCorrect) {
       this.endGame('EXPLODED', `BOOM! Wrong sequence! ${player.name} cut ${wireColor.toUpperCase()} out of order. Saboteur wins!`);
@@ -242,6 +300,7 @@ export class Room {
   }
 
   clearTimers() {
+    this.bots.stop();
     if (this.timerInterval) clearInterval(this.timerInterval);
     if (this.briefingInterval) clearInterval(this.briefingInterval);
     this.timerInterval = null;

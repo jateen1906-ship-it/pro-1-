@@ -215,6 +215,11 @@ function initSocket() {
     if (!wasHost && state.isHost) toast('You are now the host 👑', 'success');
   });
 
+  s.on('room_updated', ({ room }) => {
+    state.currentRoom = room;
+    updateLobbyUI();
+  });
+
   s.on('settings_updated', ({ settings, isPublic }) => {
     if (!state.currentRoom) return;
     state.currentRoom.settings = settings;
@@ -377,6 +382,14 @@ function checkHostStatus() {
   $('hostControlsPanel').classList.toggle('hidden', !state.isHost);
   $('guestSettingsSummary').classList.toggle('hidden', state.isHost);
   $('startMissionBtn').classList.toggle('hidden', !state.isHost);
+  $('botControls').classList.toggle('hidden', !state.isHost);
+  const bots = state.currentRoom.players.filter(p => p.isBot).length;
+  $('removeBotsBtn').classList.toggle('hidden', bots === 0);
+  $('addBotBtn').disabled = count >= (state.currentRoom.maxPlayers || 10);
+
+  const addBotBtn = $('addBotBtn');
+  addBotBtn.addEventListener('click', () => runAction(addBotBtn, 'add_bot', {}, () => {}));
+  $('removeBotsBtn').addEventListener('click', () => { sound.click(); state.socket.emit('remove_bots', {}, () => {}); });
 
   const startBtn = $('startMissionBtn');
   startBtn.disabled = count < minPlayers;
@@ -384,8 +397,8 @@ function checkHostStatus() {
   const note = $('lobbyWaitingNote');
   if (state.isHost) {
     note.textContent = count < minPlayers
-      ? `Waiting for players... Need at least ${minPlayers} agents. Share the code!`
-      : `${count} agents ready. Launch when your squad is set!`;
+      ? 'Alone? Tap 🤖 ADD BOT to play right now — or share the code with friends.'
+      : `${count} agents ready${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}. Real players who join replace bots.`;
   } else {
     note.textContent = 'Waiting for the host to launch the mission...';
   }
@@ -408,7 +421,8 @@ function updateLobbyUI() {
     card.append(
       el('span', 'pod-avatar', p.avatar || '👤'),
       el('span', 'pod-name', p.name + (p.id === state.socket.id ? ' (you)' : '')),
-      p.id === room.hostId ? el('span', 'pod-host-pill', '👑 HOST') : el('span', 'pod-ready-pill', 'READY')
+      p.id === room.hostId ? el('span', 'pod-host-pill', '👑 HOST')
+        : p.isBot ? el('span', 'pod-ready-pill pod-bot-pill', 'BOT') : el('span', 'pod-ready-pill', 'READY')
     );
     frag.appendChild(card);
   });
@@ -774,7 +788,16 @@ function setupUI() {
   quickBtn.addEventListener('click', () => {
     runAction(quickBtn, 'quick_match', { playerName: getName(), avatar: state.playerAvatar }, (res) => {
       enterRoom(res.room);
-      toast(res.isNew ? 'New public squad created — waiting for players...' : 'Squad found!', 'success');
+      toast(res.isNew ? 'No open squads yet — add bots to start now, or wait for players.' : 'Squad found!', res.isNew ? 'info' : 'success', 4000);
+    });
+  });
+
+  // Practice vs bots
+  const practiceBtn = $('practiceBtn');
+  practiceBtn.addEventListener('click', () => {
+    runAction(practiceBtn, 'practice_match', { playerName: getName(), avatar: state.playerAvatar }, (res) => {
+      enterRoom(res.room);
+      toast('Practice squad ready — mission starting!', 'success', 2000);
     });
   });
 
@@ -947,7 +970,8 @@ async function fetchAndRenderPublicRooms() {
     const joinBtn = el('button', 'btn-browse-join', 'JOIN');
     joinBtn.type = 'button';
     joinBtn.addEventListener('click', () => joinRoom(r.code, joinBtn));
-    right.append(el('span', 'browse-count-pill', `${r.playerCount} / ${r.maxPlayers || 10}`), joinBtn);
+    const countLabel = `${r.playerCount} player${r.playerCount === 1 ? '' : 's'}${r.botCount ? ` + ${r.botCount} bot${r.botCount === 1 ? '' : 's'}` : ''}`;
+    right.append(el('span', 'browse-count-pill', countLabel), joinBtn);
 
     item.append(left, right);
     return item;

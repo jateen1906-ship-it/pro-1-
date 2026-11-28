@@ -99,6 +99,11 @@
               <span class="btn-sub" id="onlineCountLabel">Match with random players</span>
             </button>
 
+            <button id="practiceBtn" type="button" class="btn-arcade btn-arcade-practice" data-requires-connection>
+              <span class="btn-text">🤖 PRACTICE VS BOTS</span>
+              <span class="btn-sub">Play solo right now — no waiting</span>
+            </button>
+
             <div class="privacy-select-group">
               <span class="custom-label">NEW SQUAD PRIVACY</span>
               <div class="pill-switch-group" id="homePrivacySwitch">
@@ -146,7 +151,7 @@
               <span class="step-badge">3</span>
               <div>
                 <strong>SEVER WIRES</strong>
-                <p>Cut the safe wires in order before the clock hits 0.</p>
+                <p>Cut the safe wires in order before the clock hits 0. Saboteur caught cutting a wrong wire? Defusers win!</p>
               </div>
             </div>
           </div>
@@ -225,6 +230,11 @@
                 </div>
               </div>
             </div>
+          </div>
+
+          <div id="botControls" class="bot-controls">
+            <button id="addBotBtn" type="button" class="btn-arcade btn-arcade-join">🤖 ADD BOT</button>
+            <button id="removeBotsBtn" type="button" class="btn-back-nav">REMOVE BOTS</button>
           </div>
 
           <div id="guestSettingsSummary" class="guest-settings-summary"></div>

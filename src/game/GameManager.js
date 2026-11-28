@@ -43,8 +43,8 @@ export class GameManager {
     // Prefer the fullest open room so random players actually get matched together
     let best = null;
     for (const room of this.rooms.values()) {
-      if (room.isPublic && room.state === 'LOBBY' && !room.isFull()) {
-        if (!best || room.players.size > best.players.size) best = room;
+      if (room.isPublic && room.state === 'LOBBY' && room.hasRoomForHuman()) {
+        if (!best || room.humanCount() > best.humanCount()) best = room;
       }
     }
     return best;
@@ -53,13 +53,14 @@ export class GameManager {
   getPublicRooms() {
     const list = [];
     for (const room of this.rooms.values()) {
-      if (room.isPublic && room.state === 'LOBBY' && !room.isFull()) {
+      if (room.isPublic && room.state === 'LOBBY' && room.hasRoomForHuman()) {
         const hostPlayer = room.players.get(room.hostId);
         list.push({
           code: room.code,
           hostName: hostPlayer ? hostPlayer.name : 'Agent',
           hostAvatar: hostPlayer ? hostPlayer.avatar : '👤',
-          playerCount: room.players.size,
+          playerCount: room.humanCount(),
+          botCount: room.botCount(),
           maxPlayers: config.game.maxPlayers,
           roundDuration: room.settings.roundDuration,
           wireCount: room.settings.wireCount
@@ -67,6 +68,15 @@ export class GameManager {
       }
     }
     return list.sort((a, b) => b.playerCount - a.playerCount).slice(0, 50);
+  }
+
+  /** Solo practice: private room with 3 bots that starts straight away. */
+  createPracticeRoom(hostId, hostName, hostAvatar) {
+    const room = this.createRoom(hostId, hostName, hostAvatar, false);
+    room.addBot();
+    room.addBot();
+    room.addBot();
+    return room;
   }
 
   getRoom(code) {
@@ -91,7 +101,7 @@ export class GameManager {
     const player = room.players.get(socketId);
     room.removePlayer(socketId);
 
-    if (room.players.size === 0) {
+    if (room.humanCount() === 0) {
       this.removeRoom(room.code);
       return { room, player, deleted: true };
     }
@@ -108,7 +118,7 @@ export class GameManager {
 
   getStats() {
     let players = 0;
-    for (const r of this.rooms.values()) players += r.players.size;
+    for (const r of this.rooms.values()) players += r.humanCount();
     return { rooms: this.rooms.size, players };
   }
 
@@ -117,7 +127,7 @@ export class GameManager {
     const now = Date.now();
     for (const [code, room] of this.rooms.entries()) {
       const idle = now - room.lastActivity;
-      if (room.players.size === 0 || idle > 2 * 60 * 60 * 1000) {
+      if (room.humanCount() === 0 || idle > 2 * 60 * 60 * 1000) {
         this.removeRoom(code);
       }
     }

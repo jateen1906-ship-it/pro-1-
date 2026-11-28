@@ -1939,3 +1939,14 @@ body[data-view="playing"] .site-footer { display: none; }
   }
   body.danger-pulse::after { animation: none; opacity: .6; }
 }
+
+/* v1.2 — bots & practice */
+.btn-arcade-practice {
+  width: 100%; flex-direction: column; gap: 2px; margin-bottom: 14px;
+  background: rgba(157, 119, 255, 0.14); border: 1px solid rgba(157, 119, 255, 0.45);
+  color: var(--flow-purple); box-shadow: 0 4px 0 #111;
+}
+.btn-arcade-practice:hover:not(:disabled) { background: rgba(157, 119, 255, 0.24); border-color: var(--flow-purple); }
+.bot-controls { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.bot-controls .btn-arcade-join { flex: 0 1 auto; padding: 11px 20px; }
+.pod-bot-pill { background: rgba(157, 119, 255, 0.15) !important; color: var(--flow-purple) !important; border-color: rgba(157, 119, 255, 0.35) !important; }

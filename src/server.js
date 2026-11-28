@@ -92,7 +92,7 @@ app.get('/api/room/:code', (req, res) => {
     code: room.code,
     state: room.state,
     playerCount: room.players.size,
-    isJoinable: !room.isFull() && room.state === 'LOBBY'
+    isJoinable: room.hasRoomForHuman() && room.state === 'LOBBY'
   });
 });
 
@@ -177,6 +177,32 @@ io.on('connection', (socket) => {
     reply(cb, { success: true, room: room.serialize(), playerId: socket.id, isNew });
   });
 
+  on('practice_match', ({ playerName, avatar }, cb) => {
+    leaveCurrentRoom(socket);
+    const room = gameManager.createPracticeRoom(socket.id, cleanName(playerName), cleanAvatar(avatar));
+    socket.join(room.code);
+    reply(cb, { success: true, room: room.serialize(), playerId: socket.id });
+    // Give the client a moment to render the lobby before the briefing starts
+    setTimeout(() => { if (gameManager.getRoom(room.code)) room.startBriefing(); }, 1200);
+  });
+
+  on('add_bot', (_data, cb) => {
+    const room = gameManager.findPlayerRoom(socket.id);
+    if (!room || room.hostId !== socket.id) return reply(cb, { success: false, error: 'Only the host can add bots.' });
+    const bot = room.addBot();
+    if (!bot) return reply(cb, { success: false, error: 'Room is full.' });
+    io.to(room.code).emit('player_joined', { player: bot, room: room.serialize() });
+    reply(cb, { success: true });
+  });
+
+  on('remove_bots', (_data, cb) => {
+    const room = gameManager.findPlayerRoom(socket.id);
+    if (!room || room.hostId !== socket.id) return reply(cb, { success: false });
+    room.removeBots();
+    io.to(room.code).emit('room_updated', { room: room.serialize() });
+    reply(cb, { success: true });
+  });
+
   on('get_public_rooms', (_data, cb) => {
     reply(cb, { success: true, rooms: gameManager.getPublicRooms() });
   });
@@ -186,7 +212,7 @@ io.on('connection', (socket) => {
     if (!room) return reply(cb, { success: false, error: 'Room does not exist. Check the code.' });
     if (room.players.has(socket.id)) return reply(cb, { success: true, room: room.serialize(), playerId: socket.id });
     if (room.state !== 'LOBBY') return reply(cb, { success: false, error: 'Match already in progress. Try again in a moment.' });
-    if (room.isFull()) return reply(cb, { success: false, error: `Room is full (max ${config.game.maxPlayers} players).` });
+    if (!room.hasRoomForHuman()) return reply(cb, { success: false, error: `Room is full (max ${config.game.maxPlayers} players).` });
 
     leaveCurrentRoom(socket);
     const name = cleanName(playerName);
@@ -229,14 +255,8 @@ io.on('connection', (socket) => {
     const player = room && room.players.get(socket.id);
     const text = cleanChat(message);
     if (!player || !text) return;
-    io.to(room.code).emit('new_chat', {
-      senderId: socket.id,
-      senderName: player.name,
-      senderAvatar: player.avatar,
-      message: text,
-      isQuickCallout: Boolean(isQuickCallout),
-      timestamp: Date.now()
-    });
+    room.broadcastChat(player, text, Boolean(isQuickCallout));
+    room.noteChat(socket.id, text);
   }, limitChat);
 
   on('request_rematch', () => {
