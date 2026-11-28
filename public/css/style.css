@@ -1150,3 +1150,6 @@ body[data-page="guide"] .topbar { background: rgba(7, 9, 13, .94); box-shadow: 0
   .cam-feed::before, .cam-feed::after { width: 16px; height: 16px; }
 }
 body[data-page="modes"] .bomb-cam { display: none; }
+body[data-page="modes"] .hero { display: none; }
+body[data-page="modes"] #modes { padding-top: calc(var(--topbar-h) + 28px); }
+body[data-page="modes"] #modes .section-head { margin-bottom: 24px; }
