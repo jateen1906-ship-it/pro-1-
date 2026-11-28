@@ -8,7 +8,7 @@ const PORT = 3900 + Math.floor(Math.random() * 90);
 const URL = `http://localhost:${PORT}`;
 
 const server = spawn(process.execPath, ['src/server.js'], {
-  env: { ...process.env, PORT: String(PORT), NODE_ENV: 'test' },
+  env: { ...process.env, PORT: String(PORT), NODE_ENV: 'test', ADMIN_KEY: 'test-admin-key-1234567890' },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
@@ -37,7 +37,7 @@ async function waitForServer() {
 async function main() {
   await waitForServer();
   const clients = await Promise.all([0, 1, 2].map(() => new Promise(res => {
-    const s = io(URL, { transports: ['websocket'] });
+    const s = io(URL, { transports: ['websocket'], auth: { pid: 'e2eplayer' + Math.random().toString(36).slice(2, 8), firstSeen: '2020-01-01' } });
     s.on('connect', () => res(s));
   })));
   const [host, p2, p3] = clients;
@@ -110,6 +110,19 @@ async function main() {
   assert.ok(practice.success && practice.room.players.length === 4, 'practice room has 3 bots');
   await soloStart;
   assert.ok((await botChat).message.length > 0, 'bots read their manuals over the radio');
+
+  // Daily bomb + Hinglish
+  const dailyStart = new Promise(res => solo.once('role_assigned', res));
+  const dres = await ack(solo, 'daily_match', { playerName: 'Solo', avatar: '🎯', lang: 'hi' });
+  assert.ok(dres.success && dres.room.mode === 'daily');
+  const dRole = await dailyStart;
+  assert.equal(dRole.isSaboteur, false, 'human defends in daily');
+  assert.ok(/kaat|wire|cut/i.test(dRole.clues.join(' ')), 'clues delivered');
+
+  // Admin stats are private and work with the key
+  assert.equal((await fetch(`${URL}/api/admin/stats?key=wrong`)).status, 404);
+  const admin = await (await fetch(`${URL}/api/admin/stats?key=test-admin-key-1234567890`)).json();
+  assert.ok(admin.days[0].matchesStarted >= 2 && admin.days[0].uniquePlayers >= 3, 'stats recorded');
 
   // Server still healthy after all of the above
   const health = await (await fetch(`${URL}/health`)).json();

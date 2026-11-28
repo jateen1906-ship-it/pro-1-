@@ -1,6 +1,7 @@
 // Input sanitisation helpers for untrusted socket payloads.
 
-export const ALLOWED_AVATARS = ['🦊', '🤖', '🕵️', '💣', '⚡', '🦹', '🎯', '👾'];
+// Base avatars + ones players unlock by levelling up (cosmetic only)
+export const ALLOWED_AVATARS = ['🦊', '🤖', '🕵️', '💣', '⚡', '🦹', '🎯', '👾', '🧨', '👽', '🐉', '👑', '💀'];
 
 const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁦-⁩]/g;
 
@@ -21,6 +22,10 @@ export function cleanAvatar(value) {
 export function cleanCode(value) {
   if (typeof value !== 'string') return '';
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+}
+
+export function cleanLang(value) {
+  return value === 'hi' ? 'hi' : 'en';
 }
 
 export function cleanChat(value) {

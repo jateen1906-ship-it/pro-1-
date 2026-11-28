@@ -8,7 +8,10 @@ import { config } from './config.js';
 import { gameManager } from './game/GameManager.js';
 import { kafkaProducer } from './events/kafkaProducer.js';
 import { dbClient } from './db/dbClient.js';
-import { cleanName, cleanAvatar, cleanCode, cleanChat, createRateLimiter } from './utils/validate.js';
+import crypto from 'crypto';
+import { cleanName, cleanAvatar, cleanCode, cleanChat, cleanLang, createRateLimiter } from './utils/validate.js';
+import { analytics } from './analytics.js';
+import { QUICK_FIRST_START_MS } from './game/Room.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -96,6 +99,17 @@ app.get('/api/stats', (req, res) => {
   res.json(gameManager.getStats());
 });
 
+// Private stats dashboard data: /api/admin/stats?key=YOUR_ADMIN_KEY
+app.get('/api/admin/stats', (req, res) => {
+  const key = String(req.query.key || '');
+  const expected = process.env.ADMIN_KEY || '';
+  const ok = expected.length >= 16 && key.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(key), Buffer.from(expected));
+  if (!ok) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
+  res.json({ live: { ...gameManager.getStats(), connections: io.engine.clientsCount }, ...analytics.summary() });
+});
+
 app.get('/api/public-rooms', (req, res) => {
   res.json({ rooms: gameManager.getPublicRooms() });
 });
@@ -145,6 +159,9 @@ io.on('connection', (socket) => {
     pendingRemovals.delete(socket.id);
   }
 
+  analytics.identify(socket.id, socket.handshake.auth || {});
+  analytics.concurrent(io.engine.clientsCount);
+
   const limitChat = createRateLimiter(5, 4000);
   const limitAction = createRateLimiter(12, 2000);
 
@@ -163,18 +180,18 @@ io.on('connection', (socket) => {
     });
   };
 
-  on('create_room', ({ playerName, avatar, isPublic = true }, cb) => {
+  on('create_room', ({ playerName, avatar, isPublic = true, lang }, cb) => {
     const busy = gameManager.capacityError();
     if (busy) return reply(cb, { success: false, error: busy });
     leaveCurrentRoom(socket);
     const name = cleanName(playerName);
-    const room = gameManager.createRoom(socket.id, name, cleanAvatar(avatar), isPublic !== false);
+    const room = gameManager.createRoom(socket.id, name, cleanAvatar(avatar), isPublic !== false, { lang: cleanLang(lang) });
     socket.join(room.code);
     console.log(`[Room Created] ${room.code} (${room.isPublic ? 'PUBLIC' : 'PRIVATE'}) by ${name}`);
     reply(cb, { success: true, room: room.serialize(), playerId: socket.id });
   });
 
-  on('quick_match', ({ playerName, avatar }, cb) => {
+  on('quick_match', ({ playerName, avatar, lang }, cb) => {
     leaveCurrentRoom(socket);
     const name = cleanName(playerName);
     const av = cleanAvatar(avatar);
@@ -184,8 +201,9 @@ io.on('connection', (socket) => {
     if (isNew) {
       const busy = gameManager.capacityError();
       if (busy) return reply(cb, { success: false, error: busy });
-      room = gameManager.createRoom(socket.id, name, av, true);
-    } else if (!gameManager.joinRoom(room, socket.id, name, av)) {
+      room = gameManager.createRoom(socket.id, name, av, true, { mode: 'quick', lang: cleanLang(lang) });
+      room.scheduleAutoStart(QUICK_FIRST_START_MS);
+    } else if (!gameManager.joinRoom(room, socket.id, name, av, cleanLang(lang))) {
       return reply(cb, { success: false, error: 'Room filled up. Try again!' });
     }
 
@@ -196,15 +214,27 @@ io.on('connection', (socket) => {
     reply(cb, { success: true, room: room.serialize(), playerId: socket.id, isNew });
   });
 
-  on('practice_match', ({ playerName, avatar }, cb) => {
+  const startSoloRoom = (mode) => ({ playerName, avatar, lang }, cb) => {
     const busy = gameManager.capacityError();
     if (busy) return reply(cb, { success: false, error: busy });
     leaveCurrentRoom(socket);
-    const room = gameManager.createPracticeRoom(socket.id, cleanName(playerName), cleanAvatar(avatar));
+    const room = gameManager.createPracticeRoom(socket.id, cleanName(playerName), cleanAvatar(avatar), { mode, lang: cleanLang(lang) });
     socket.join(room.code);
     reply(cb, { success: true, room: room.serialize(), playerId: socket.id });
     // Give the client a moment to render the lobby before the briefing starts
     setTimeout(() => { if (gameManager.getRoom(room.code)) room.startBriefing(); }, 1200);
+  };
+  on('practice_match', startSoloRoom('practice'));
+  on('daily_match', startSoloRoom('daily'));
+
+  on('scan_player', ({ targetId }, cb) => {
+    const room = gameManager.findPlayerRoom(socket.id);
+    const res = room && typeof targetId === 'string' ? room.scanPlayer(socket.id, targetId) : null;
+    reply(cb, { success: Boolean(res) });
+  });
+
+  on('track', ({ event }) => {
+    if (typeof event === 'string') analytics.event(socket.id, event);
   });
 
   on('add_bot', (_data, cb) => {
@@ -228,7 +258,7 @@ io.on('connection', (socket) => {
     reply(cb, { success: true, rooms: gameManager.getPublicRooms() });
   });
 
-  on('join_room', ({ roomCode, playerName, avatar }, cb) => {
+  on('join_room', ({ roomCode, playerName, avatar, lang }, cb) => {
     const room = gameManager.getRoom(cleanCode(roomCode));
     if (!room) return reply(cb, { success: false, error: 'Room does not exist. Check the code.' });
     if (room.players.has(socket.id)) return reply(cb, { success: true, room: room.serialize(), playerId: socket.id });
@@ -237,7 +267,7 @@ io.on('connection', (socket) => {
 
     leaveCurrentRoom(socket);
     const name = cleanName(playerName);
-    gameManager.joinRoom(room, socket.id, name, cleanAvatar(avatar));
+    gameManager.joinRoom(room, socket.id, name, cleanAvatar(avatar), cleanLang(lang));
     socket.join(room.code);
 
     socket.to(room.code).emit('player_joined', { player: room.players.get(socket.id), room: room.serialize() });
@@ -283,10 +313,11 @@ io.on('connection', (socket) => {
   on('request_rematch', () => {
     const room = gameManager.findPlayerRoom(socket.id);
     if (!room || room.hostId !== socket.id) return;
-    room.resetToLobby();
+    if (room.resetToLobby()) analytics.rematch();
   });
 
   socket.on('disconnect', (reason) => {
+    analytics.forget(socket.id);
     if (!gameManager.findPlayerRoom(socket.id)) return;
 
     // Explicit client/server disconnects are final; network drops get a grace window

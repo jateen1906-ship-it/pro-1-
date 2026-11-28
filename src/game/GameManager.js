@@ -25,16 +25,16 @@ export class GameManager {
     throw new Error('Server is at capacity. Please try again shortly.');
   }
 
-  createRoom(hostId, hostName, hostAvatar, isPublic = true) {
+  createRoom(hostId, hostName, hostAvatar, isPublic = true, opts = {}) {
     const code = this.generateRoomCode();
-    const room = new Room(this.io, code, hostId, hostName, hostAvatar, isPublic);
+    const room = new Room(this.io, code, hostId, hostName, hostAvatar, isPublic, opts);
     this.rooms.set(code, room);
     this.playerRooms.set(hostId, code);
     return room;
   }
 
-  joinRoom(room, socketId, name, avatar) {
-    const ok = room.addPlayer(socketId, name, avatar, false);
+  joinRoom(room, socketId, name, avatar, lang = 'en') {
+    const ok = room.addPlayer(socketId, name, avatar, false, false, lang);
     if (ok) this.playerRooms.set(socketId, room.code);
     return ok;
   }
@@ -43,7 +43,7 @@ export class GameManager {
     // Prefer the fullest open room so random players actually get matched together
     let best = null;
     for (const room of this.rooms.values()) {
-      if (room.isPublic && room.state === 'LOBBY' && room.hasRoomForHuman()) {
+      if (room.isPublic && room.mode !== 'practice' && room.mode !== 'daily' && room.state === 'LOBBY' && room.hasRoomForHuman()) {
         if (!best || room.humanCount() > best.humanCount()) best = room;
       }
     }
@@ -71,8 +71,8 @@ export class GameManager {
   }
 
   /** Solo practice: private room with 3 bots that starts straight away. */
-  createPracticeRoom(hostId, hostName, hostAvatar) {
-    const room = this.createRoom(hostId, hostName, hostAvatar, false);
+  createPracticeRoom(hostId, hostName, hostAvatar, opts = {}) {
+    const room = this.createRoom(hostId, hostName, hostAvatar, false, { mode: 'practice', ...opts });
     room.addBot();
     room.addBot();
     room.addBot();

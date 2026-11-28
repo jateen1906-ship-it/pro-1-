@@ -1950,3 +1950,106 @@ body[data-view="playing"] .site-footer { display: none; }
 .bot-controls { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 16px; }
 .bot-controls .btn-arcade-join { flex: 0 1 auto; padding: 11px 20px; }
 .pod-bot-pill { background: rgba(157, 119, 255, 0.15) !important; color: var(--flow-purple) !important; border-color: rgba(157, 119, 255, 0.35) !important; }
+
+/* =========================================================
+   v1.3 — progression, daily bomb, sharing, roles, tutorial
+   ========================================================= */
+.profile-card {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 16px;
+  background: linear-gradient(135deg, rgba(212, 249, 61, .08), rgba(157, 119, 255, .08));
+  border: 1px solid var(--border-color); border-radius: var(--radius-btn); padding: 12px 14px;
+}
+.profile-level {
+  flex-shrink: 0; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
+  font-family: var(--font-game); font-weight: 800; font-size: 1.3rem;
+  background: var(--lime-accent); color: var(--rich-black); box-shadow: 0 4px 0 var(--lime-hover);
+}
+.profile-main { flex: 1; min-width: 0; }
+.profile-title-row { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-game); }
+.profile-streak { font-family: var(--font-game); font-weight: 800; color: var(--warning); }
+.xp-bar { height: 7px; background: var(--rich-black); border-radius: 4px; overflow: hidden; margin: 6px 0 4px; }
+.xp-fill {
+  height: 100%; width: 100%; transform-origin: left; transform: scaleX(.02);
+  background: linear-gradient(90deg, var(--lime-accent), var(--flow-purple));
+  transition: transform .8s var(--ease-out);
+}
+.profile-stats { font-size: .75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.avatar-pod-row { grid-template-columns: repeat(7, 1fr); }
+.avatar-pod.locked { filter: grayscale(1); opacity: .45; position: relative; }
+.avatar-pod.locked::after {
+  content: attr(data-lock); position: absolute; bottom: 2px; left: 0; right: 0; text-align: center;
+  font-family: var(--font-game); font-size: .55rem; font-weight: 800; color: var(--text-pure);
+}
+.lang-block { margin-top: 14px; }
+
+.solo-actions { margin-bottom: 14px; }
+.solo-actions .btn-arcade-practice { margin-bottom: 0; }
+.btn-arcade-daily {
+  width: 100%; flex-direction: column; gap: 2px;
+  background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .45);
+  color: var(--warning); box-shadow: 0 4px 0 #111;
+}
+.btn-arcade-daily:hover:not(:disabled) { background: rgba(245, 158, 11, .22); border-color: var(--warning); }
+.pulse-hint { animation: hintPulse 1.6s infinite; }
+@keyframes hintPulse { 0%, 100% { box-shadow: 0 4px 0 #111, 0 0 0 0 rgba(157, 119, 255, .5); } 50% { box-shadow: 0 4px 0 #111, 0 0 0 8px rgba(157, 119, 255, 0); } }
+
+/* Lobby sharing */
+.share-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.share-row .btn-arcade { padding: 11px 14px; font-size: .82rem; text-decoration: none; }
+.btn-share-wa { background: #1f8f4e; color: #fff; box-shadow: 0 4px 0 #0f5a30; }
+.btn-share-wa:hover { background: #25a35a; }
+.btn-share-dc { background: #5865f2; color: #fff; box-shadow: 0 4px 0 #3a43a8; border: none; }
+.btn-share-dc:hover { background: #6c78ff; }
+.autostart-banner {
+  text-align: center; font-family: var(--font-game); font-weight: 700; font-size: .9rem;
+  color: var(--lime-accent); background: rgba(212, 249, 61, .08); border: 1px solid rgba(212, 249, 61, .35);
+  border-radius: var(--radius-btn); padding: 10px 12px; margin-bottom: 16px; animation: msgIn .3s var(--ease-out);
+}
+.autostart-banner strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.group-label small { color: var(--text-dim); font-weight: 600; letter-spacing: 0; }
+
+/* Engineer */
+.role-reveal-box.role-engineer { border-color: #38bdf8; box-shadow: 0 0 40px rgba(56, 189, 248, .2), 0 20px 40px rgba(0, 0, 0, .6); }
+.role-engineer .reveal-badge-tag { background: rgba(56, 189, 248, .15); color: #38bdf8; }
+.scanner-panel { margin-top: 12px; border-top: 1px dashed var(--border-color); padding-top: 10px; }
+.scanner-title { font-family: var(--font-game); font-size: .72rem; font-weight: 800; letter-spacing: 1px; color: #38bdf8; }
+.scan-targets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.scan-target {
+  background: rgba(56, 189, 248, .1); border: 1px solid rgba(56, 189, 248, .4); color: var(--text-pure);
+  border-radius: 10px; padding: 6px 10px; font-size: .78rem; cursor: pointer;
+}
+.scan-target:hover:not(:disabled) { background: rgba(56, 189, 248, .22); }
+.scan-result { margin-top: 8px; font-family: var(--font-game); font-weight: 700; font-size: .85rem; }
+.scan-result.ok { color: var(--success); }
+.scan-result.bad { color: var(--destructive); }
+
+/* Debrief */
+.xp-gain-panel { display: flex; flex-direction: column; gap: 4px; align-items: center; margin-bottom: 16px; }
+.xp-gain-panel:empty { display: none; }
+.xp-line {
+  font-family: var(--font-game); font-weight: 800; color: var(--lime-accent);
+  background: rgba(212, 249, 61, .1); border: 1px solid rgba(212, 249, 61, .35);
+  padding: 6px 14px; border-radius: 20px; animation: countPop .5s var(--ease-spring);
+}
+.xp-note { font-size: .85rem; color: var(--warning); font-weight: 600; }
+
+/* Tutorial coach mark */
+.coach-mark {
+  position: fixed; left: 50%; top: max(76px, env(safe-area-inset-top)); transform: translateX(-50%);
+  z-index: 9995; width: min(92vw, 440px);
+  background: rgba(24, 20, 40, .97); border: 1px solid var(--flow-purple); border-radius: 14px;
+  padding: 14px 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, .6), 0 0 30px rgba(157, 119, 255, .25);
+}
+.coach-mark.pop { animation: coachIn .35s var(--ease-spring); }
+@keyframes coachIn { from { opacity: 0; transform: translate(-50%, -10px) scale(.95); } to { opacity: 1; transform: translate(-50%, 0); } }
+.coach-step { font-family: var(--font-game); font-size: .7rem; font-weight: 800; letter-spacing: 1.5px; color: var(--flow-purple); }
+.coach-mark p { margin: 6px 0 12px; font-size: .95rem; line-height: 1.45; }
+.coach-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.coach-actions .btn-arcade-join { flex: 0 0 auto; padding: 9px 18px; }
+
+@media (max-width: 560px) {
+  .avatar-pod-row { grid-template-columns: repeat(5, 1fr); }
+  .solo-actions { grid-template-columns: 1fr 1fr; }
+  .profile-stats { white-space: normal; }
+}

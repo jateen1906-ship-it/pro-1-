@@ -70,6 +70,18 @@
             Work together to cut the right wires before time expires. But watch out — one of your friends has been given fake instructions to blow everyone up!
           </p>
 
+          <div class="profile-card" id="profileCard">
+            <div class="profile-level" id="profileLevel">1</div>
+            <div class="profile-main">
+              <div class="profile-title-row">
+                <strong id="profileTitle">Rookie</strong>
+                <span class="profile-streak" id="profileStreak" title="Daily bomb streak"></span>
+              </div>
+              <div class="xp-bar"><div class="xp-fill" id="profileXpFill"></div></div>
+              <div class="profile-stats" id="profileStats">0 games · 0% wins</div>
+            </div>
+          </div>
+
           <div class="player-customizer-box">
             <div class="input-block">
               <label for="playerNameInput" class="custom-label">AGENT CALLSIGN (YOUR NAME)</label>
@@ -89,6 +101,19 @@
                 <button type="button" class="avatar-pod" data-avatar="🦹" role="radio" aria-checked="false" aria-label="Villain">🦹</button>
                 <button type="button" class="avatar-pod" data-avatar="🎯" role="radio" aria-checked="false" aria-label="Target">🎯</button>
                 <button type="button" class="avatar-pod" data-avatar="👾" role="radio" aria-checked="false" aria-label="Alien">👾</button>
+                <button type="button" class="avatar-pod" data-avatar="🧨" role="radio" aria-checked="false" aria-label="Dynamite">🧨</button>
+                <button type="button" class="avatar-pod" data-avatar="👽" role="radio" aria-checked="false" aria-label="Alien face">👽</button>
+                <button type="button" class="avatar-pod" data-avatar="🐉" role="radio" aria-checked="false" aria-label="Dragon">🐉</button>
+                <button type="button" class="avatar-pod" data-avatar="👑" role="radio" aria-checked="false" aria-label="Crown">👑</button>
+                <button type="button" class="avatar-pod" data-avatar="💀" role="radio" aria-checked="false" aria-label="Skull">💀</button>
+              </div>
+            </div>
+
+            <div class="input-block lang-block">
+              <span class="custom-label">CLUE LANGUAGE</span>
+              <div class="pill-switch-group" id="langSwitch">
+                <button type="button" class="switch-pill active" data-lang="en" aria-pressed="true">🇬🇧 ENGLISH</button>
+                <button type="button" class="switch-pill" data-lang="hi" aria-pressed="false">🇮🇳 HINGLISH</button>
               </div>
             </div>
           </div>
@@ -99,10 +124,16 @@
               <span class="btn-sub" id="onlineCountLabel">Match with random players</span>
             </button>
 
-            <button id="practiceBtn" type="button" class="btn-arcade btn-arcade-practice" data-requires-connection>
-              <span class="btn-text">🤖 PRACTICE VS BOTS</span>
-              <span class="btn-sub">Play solo right now — no waiting</span>
-            </button>
+            <div class="home-split-actions solo-actions">
+              <button id="practiceBtn" type="button" class="btn-arcade btn-arcade-practice" data-requires-connection>
+                <span class="btn-text">🤖 PRACTICE</span>
+                <span class="btn-sub" id="practiceSub">Solo vs bots · has a tutorial</span>
+              </button>
+              <button id="dailyBtn" type="button" class="btn-arcade btn-arcade-daily" data-requires-connection>
+                <span class="btn-text">📅 DAILY BOMB</span>
+                <span class="btn-sub" id="dailySub">Same bomb for everyone today</span>
+              </button>
+            </div>
 
             <div class="privacy-select-group">
               <span class="custom-label">NEW SQUAD PRIVACY</span>
@@ -188,9 +219,17 @@
               </div>
             </div>
             <div class="room-code-right">
-              <button id="copyInviteLinkBtn" type="button" class="btn-arcade btn-arcade-copy">📋 COPY INVITE</button>
+              <div class="share-row">
+                <button id="copyInviteLinkBtn" type="button" class="btn-arcade btn-arcade-copy">📋 COPY INVITE</button>
+                <a id="whatsappInviteBtn" class="btn-arcade btn-share-wa" target="_blank" rel="noopener">📲 WHATSAPP</a>
+                <button id="discordInviteBtn" type="button" class="btn-arcade btn-share-dc">💬 DISCORD</button>
+              </div>
               <span class="copy-subtext">Share with friends — they can join with the code or link.</span>
             </div>
+          </div>
+
+          <div id="autostartBanner" class="autostart-banner hidden" aria-live="polite">
+            ⏱ Match starts in <strong id="autostartCount">20</strong>s — bots fill empty seats, real players replace them
           </div>
 
           <div class="roster-tray">
@@ -208,6 +247,7 @@
               <div class="cockpit-group">
                 <span class="group-label">ROUND DURATION</span>
                 <div class="pill-switch-group" id="durationSwitchGroup">
+                  <button type="button" class="switch-pill" data-val="20">20s 🚀 SPEED</button>
                   <button type="button" class="switch-pill" data-val="30">30s ⚡ PANIC</button>
                   <button type="button" class="switch-pill active" data-val="45">45s ⭐ STANDARD</button>
                   <button type="button" class="switch-pill" data-val="60">60s 🎯 TACTICAL</button>
@@ -219,6 +259,22 @@
                 <div class="pill-switch-group" id="wiresSwitchGroup">
                   <button type="button" class="switch-pill active" data-val="4">4 WIRES ⭐ STANDARD</button>
                   <button type="button" class="switch-pill" data-val="5">5 WIRES 🔥 HARDCORE</button>
+                </div>
+              </div>
+
+              <div class="cockpit-group">
+                <span class="group-label">SABOTEURS <small>(2 needs 7+ players)</small></span>
+                <div class="pill-switch-group" id="saboteurSwitchGroup">
+                  <button type="button" class="switch-pill active" data-val="1">1 SABOTEUR</button>
+                  <button type="button" class="switch-pill" data-val="2">2 SABOTEURS 😈</button>
+                </div>
+              </div>
+
+              <div class="cockpit-group">
+                <span class="group-label">ENGINEER ROLE <small>(5+ players)</small></span>
+                <div class="pill-switch-group" id="engineerSwitchGroup">
+                  <button type="button" class="switch-pill active" data-val="on">🔬 ON</button>
+                  <button type="button" class="switch-pill" data-val="off">OFF</button>
                 </div>
               </div>
 
@@ -319,6 +375,11 @@
                 <span id="sidebarRolePill" class="role-pill-indicator">DEFUSER</span>
               </div>
               <div id="sidebarCluesContent" class="intel-clues-body"></div>
+              <div id="scannerPanel" class="scanner-panel hidden">
+                <span class="scanner-title">🔬 ENGINEER SCANNER · 1 USE</span>
+                <div id="scanTargets" class="scan-targets"></div>
+                <div id="scanResult" class="scan-result" aria-live="polite"></div>
+              </div>
             </div>
 
             <div class="radio-comms-card">
@@ -355,6 +416,8 @@
             <p id="debriefReason">All detonation conduits were severed in correct order.</p>
           </div>
 
+          <div id="xpGainPanel" class="xp-gain-panel"></div>
+
           <div class="saboteur-expose-plate">
             <span class="expose-heading">THE SECRET SABOTEUR WAS:</span>
             <div class="expose-profile">
@@ -389,6 +452,7 @@
 
           <div class="debrief-button-tray">
             <button id="rematchBtn" type="button" class="btn-arcade btn-arcade-launch">🔄 PLAY AGAIN</button>
+            <button id="shareResultBtn" type="button" class="btn-arcade btn-arcade-copy">📤 SHARE RESULT</button>
             <p id="rematchWaitNote" class="waiting-prompt-text hidden">Waiting for the host to start a rematch...</p>
             <button id="debriefLeaveBtn" type="button" class="btn-back-nav">← LEAVE SQUAD</button>
           </div>
@@ -432,6 +496,15 @@
       <strong id="connectionOverlayTitle">RECONNECTING...</strong>
       <p id="connectionOverlayText">Hold tight, re-establishing secure uplink.</p>
       <button id="connectionRetryBtn" type="button" class="btn-arcade btn-arcade-join hidden">RETRY</button>
+    </div>
+  </div>
+
+ <div id="coachMark" class="coach-mark hidden" role="status">
+    <div class="coach-step" id="coachStep">TUTORIAL 1/4</div>
+    <p id="coachText"></p>
+    <div class="coach-actions">
+      <button id="coachSkip" type="button" class="btn-back-nav">Skip tutorial</button>
+      <button id="coachNext" type="button" class="btn-arcade btn-arcade-join">GOT IT ✓</button>
     </div>
   </div>
 

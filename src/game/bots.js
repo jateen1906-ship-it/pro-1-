@@ -62,12 +62,21 @@ export class BotDirector {
     this.bots().forEach(bot => {
       const a = this.room.playerAssignments[bot.id];
       if (!a) return;
-      const lines = a.isSaboteur ? a.sayClues : a.clues;
+      const lines = a.sayClues || [];
       let t = rand(1200, 4500);
       lines.forEach(line => {
         this.later(t, () => this.say(bot, `📜 ${line}`));
         t += rand(2500, 4500);
       });
+      // Bot engineer scans someone mid-round and reports honestly
+      if (a.isEngineer) {
+        this.later(t + rand(2000, 6000), () => {
+          const targets = Array.from(this.room.players.values()).filter(p => p.id !== bot.id);
+          const target = targets[Math.floor(Math.random() * targets.length)];
+          const res = target && this.room.scanPlayer(bot.id, target.id);
+          if (res) this.say(bot, `🔬 I'm the Engineer. Scanned ${res.target.name}: ${res.tampered ? 'TAMPERED ⚠️' : 'CLEAN ✅'}`, true);
+        });
+      }
       if (Math.random() < 0.6) {
         const pool = a.isSaboteur ? CHATTER_SABOTEUR : CHATTER_DEFUSER;
         this.later(t + rand(3000, 8000), () => this.say(bot, pool[Math.floor(Math.random() * pool.length)], true));
@@ -91,7 +100,7 @@ export class BotDirector {
 
     const cut = room.cutWires.map(c => c.wire);
     const wireCount = room.puzzle.activeWires.length;
-    const defuserBots = this.bots().filter(b => b.id !== room.saboteurId);
+    const defuserBots = this.bots().filter(b => !room.isSaboteur(b.id));
     if (defuserBots.length === 0) return;
 
     // 1. A bot whose own manual knows the next wire

@@ -1,7 +1,8 @@
-import { RuleEngine } from './RuleEngine.js';
+import { RuleEngine, seededRng, LANGS } from './RuleEngine.js';
 import { kafkaProducer } from '../events/kafkaProducer.js';
 import { dbClient } from '../db/dbClient.js';
 import { config } from '../config.js';
+import { analytics } from '../analytics.js';
 import { makeBot, BotDirector } from './bots.js';
 
 export const ROOM_STATES = {
@@ -11,43 +12,72 @@ export const ROOM_STATES = {
   ENDED: 'ENDED'
 };
 
+/** custom: normal squads · quick: public auto-looping · practice: solo + bots · daily: seeded daily bomb */
+export const ROOM_MODES = ['custom', 'quick', 'practice', 'daily'];
+
 const BRIEFING_SECONDS = 6;
+const QUICK_FIRST_START_MS = 20000;
+const QUICK_NEXT_START_MS = 15000;
+const QUICK_RETURN_TO_LOBBY_MS = 9000;
+const ENGINEER_MIN_PLAYERS = 5;
+const DOUBLE_SABOTEUR_MIN_PLAYERS = 7;
+const SYSTEM = { id: 'system', name: 'SYSTEM', avatar: '⚙️' };
+
+export function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export class Room {
   /**
    * @param {import('socket.io').Server|null} io - Socket.io server used for broadcasts (null in tests)
    */
-  constructor(io, code, hostId, hostName, hostAvatar = '🦊', isPublic = true) {
+  constructor(io, code, hostId, hostName, hostAvatar = '🦊', isPublic = true, opts = {}) {
     this.io = io;
     this.code = code;
     this.hostId = hostId;
     this.isPublic = isPublic;
+    this.mode = ROOM_MODES.includes(opts.mode) ? opts.mode : 'custom';
     this.state = ROOM_STATES.LOBBY;
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
 
     this.players = new Map(); // socketId -> Player
-    this.addPlayer(hostId, hostName, hostAvatar, true);
+    this.addPlayer(hostId, hostName, hostAvatar, true, false, opts.lang);
 
     this.settings = {
       roundDuration: config.game.defaultRoundTime,
-      wireCount: 4,
-      saboteurCount: 1
+      wireCount: this.mode === 'daily' ? 5 : 4,
+      saboteurCount: 1,
+      engineer: true
     };
 
     this.puzzle = null;
-    this.saboteurId = null;
+    this.saboteurIds = [];
+    this.engineerId = null;
+    this.scanUsed = false;
     this.playerAssignments = {};
     this.timer = this.settings.roundDuration;
     this.endsAt = 0;
     this.timerInterval = null;
     this.briefingInterval = null;
+    this.autoTimer = null;
+    this.autoStartAt = 0;
+    this.loopTimer = null;
     this.cutWires = [];
     this.result = null; // 'DEFUSED' | 'EXPLODED' | 'ABORTED'
     this.resultReason = '';
     this.scores = { defusers: 0, saboteurs: 0 };
     this.wireStatus = {};
     this.bots = new BotDirector(this);
+  }
+
+  /** Backwards-compatible single saboteur accessor. */
+  get saboteurId() {
+    return this.saboteurIds[0] || null;
+  }
+
+  isSaboteur(id) {
+    return this.saboteurIds.includes(id);
   }
 
   emit(event, payload) {
@@ -66,7 +96,7 @@ export class Room {
     return this.players.size >= config.game.maxPlayers;
   }
 
-  addPlayer(id, name, avatar = '👤', isHost = false, isBot = false) {
+  addPlayer(id, name, avatar = '👤', isHost = false, isBot = false, lang = 'en') {
     // Real players bump a bot out of a full lobby
     if (this.isFull() && !isBot && this.state === ROOM_STATES.LOBBY) {
       const bot = Array.from(this.players.values()).find(p => p.isBot);
@@ -79,6 +109,7 @@ export class Room {
       avatar: avatar || '👤',
       isHost,
       isBot,
+      lang: LANGS.includes(lang) ? lang : 'en',
       isReady: true,
       score: 0
     });
@@ -119,6 +150,7 @@ export class Room {
       senderAvatar: player.avatar,
       message,
       isQuickCallout,
+      isSystem: player.id === SYSTEM.id,
       timestamp: Date.now()
     });
   }
@@ -128,7 +160,7 @@ export class Room {
   }
 
   removePlayer(id) {
-    const wasSaboteur = id === this.saboteurId;
+    const wasSaboteur = this.isSaboteur(id);
     this.players.delete(id);
     this.touch();
 
@@ -143,7 +175,8 @@ export class Room {
     const inMatch = this.state === ROOM_STATES.PLAYING || this.state === ROOM_STATES.BRIEFING;
     if (!inMatch || this.humanCount() === 0) return;
 
-    if (wasSaboteur) {
+    const saboteursLeft = this.saboteurIds.filter(s => this.players.has(s)).length;
+    if (wasSaboteur && saboteursLeft === 0) {
       this.endGame('DEFUSED', 'The Saboteur fled the scene! Bomb safely disarmed. Defusers win!');
     } else if (this.players.size < config.game.minPlayers) {
       this.endGame('ABORTED', 'Too many agents disconnected. Mission aborted.');
@@ -151,18 +184,15 @@ export class Room {
   }
 
   updateSettings(settings = {}) {
-    if (this.state !== ROOM_STATES.LOBBY) return;
-    if (typeof settings.isPublic === 'boolean') {
-      this.isPublic = settings.isPublic;
-    }
+    if (this.state !== ROOM_STATES.LOBBY || this.mode === 'daily') return;
+    if (typeof settings.isPublic === 'boolean') this.isPublic = settings.isPublic;
+    if (typeof settings.engineer === 'boolean') this.settings.engineer = settings.engineer;
     const duration = parseInt(settings.roundDuration, 10);
-    if (Number.isFinite(duration)) {
-      this.settings.roundDuration = Math.max(20, Math.min(120, duration));
-    }
+    if (Number.isFinite(duration)) this.settings.roundDuration = Math.max(20, Math.min(120, duration));
     const wires = parseInt(settings.wireCount, 10);
-    if (Number.isFinite(wires)) {
-      this.settings.wireCount = Math.max(4, Math.min(5, wires));
-    }
+    if (Number.isFinite(wires)) this.settings.wireCount = Math.max(4, Math.min(5, wires));
+    const sabs = parseInt(settings.saboteurCount, 10);
+    if (Number.isFinite(sabs)) this.settings.saboteurCount = Math.max(1, Math.min(2, sabs));
     this.touch();
   }
 
@@ -170,43 +200,85 @@ export class Room {
     return this.state === ROOM_STATES.LOBBY && this.players.size >= config.game.minPlayers;
   }
 
+  // ---------- Quick Play auto-loop ----------
+  scheduleAutoStart(ms) {
+    if (this.mode !== 'quick') return;
+    clearTimeout(this.autoTimer);
+    this.autoStartAt = Date.now() + ms;
+    this.emit('autostart_scheduled', { at: this.autoStartAt, serverNow: Date.now() });
+    this.autoTimer = setTimeout(() => this.autoStartFire(), ms);
+  }
+
+  autoStartFire() {
+    this.autoTimer = null;
+    this.autoStartAt = 0;
+    if (this.state !== ROOM_STATES.LOBBY || this.humanCount() === 0) return;
+    while (this.players.size < 4 && this.addBot()) { /* fill with bots */ }
+    analytics.autoStart();
+    this.startBriefing();
+  }
+
+  cancelAutoStart() {
+    clearTimeout(this.autoTimer);
+    this.autoTimer = null;
+    this.autoStartAt = 0;
+  }
+
   startBriefing() {
     if (!this.canStart()) return false;
+    this.cancelAutoStart();
     this.state = ROOM_STATES.BRIEFING;
     this.cutWires = [];
     this.result = null;
     this.resultReason = '';
+    this.scanUsed = false;
     this.touch();
 
     const playerList = Array.from(this.players.values());
-    this.saboteurId = playerList[Math.floor(Math.random() * playerList.length)].id;
+    const n = playerList.length;
+    const sabCount = this.settings.saboteurCount === 2 && n >= DOUBLE_SABOTEUR_MIN_PLAYERS ? 2 : 1;
 
-    this.puzzle = RuleEngine.generatePuzzle(playerList.length, this.settings.wireCount);
-    this.playerAssignments = RuleEngine.assignPlayerClues(playerList, this.puzzle, this.saboteurId);
+    // Daily bomb: same puzzle for everyone today, and the human is always a defuser
+    const rng = this.mode === 'daily' ? seededRng(`daily-${todayKey()}`) : Math.random;
+    const candidates = this.mode === 'daily' ? playerList.filter(p => p.isBot) : playerList;
+    const pool = [...candidates].sort(() => Math.random() - 0.5);
+    this.saboteurIds = pool.slice(0, sabCount).map(p => p.id);
+
+    const defusers = playerList.filter(p => !this.isSaboteur(p.id));
+    this.engineerId = this.settings.engineer && n >= ENGINEER_MIN_PLAYERS
+      ? defusers[Math.floor(Math.random() * defusers.length)].id
+      : null;
+
+    this.puzzle = RuleEngine.generatePuzzle(n, this.settings.wireCount, { rng, saboteurCount: sabCount });
+    this.playerAssignments = RuleEngine.assignPlayerClues(playerList, this.puzzle, this.saboteurIds, { engineerId: this.engineerId });
 
     this.wireStatus = {};
     this.puzzle.activeWires.forEach(w => { this.wireStatus[w] = 'intact'; });
 
+    analytics.matchStarted(this);
     kafkaProducer.emitMatchEvent('MATCH_BRIEFING', {
       roomCode: this.code,
-      playerCount: this.players.size,
+      playerCount: n,
       wires: this.puzzle.activeWires,
       timestamp: Date.now()
     });
 
     playerList.forEach(player => {
-      const assignment = this.playerAssignments[player.id];
+      const a = this.playerAssignments[player.id];
       this.emitTo(player.id, 'role_assigned', {
-        role: assignment.role,
-        isSaboteur: assignment.isSaboteur,
-        clues: assignment.clues,
-        objective: assignment.objective,
-        truthIntel: assignment.truthIntel || null
+        role: a.role,
+        isSaboteur: a.isSaboteur,
+        isEngineer: a.isEngineer,
+        clues: a.clues,
+        objective: a.objective,
+        truthIntel: a.truthIntel || null,
+        saboteurCount: sabCount,
+        mode: this.mode
       });
     });
 
     let countdown = BRIEFING_SECONDS;
-    this.emit('briefing_started', { countdown, activeWires: this.puzzle.activeWires });
+    this.emit('briefing_started', { countdown, activeWires: this.puzzle.activeWires, saboteurCount: sabCount, hasEngineer: Boolean(this.engineerId) });
 
     this.clearTimers();
     this.briefingInterval = setInterval(() => {
@@ -237,13 +309,13 @@ export class Room {
       serverNow: Date.now(),
       activeWires: this.puzzle.activeWires,
       wireStatus: this.wireStatus,
-      cutsNeeded: this.puzzle.cutsNeeded
+      cutsNeeded: this.puzzle.cutsNeeded,
+      players: Array.from(this.players.values()).map(({ id, name, avatar, isBot }) => ({ id, name, avatar, isBot }))
     });
     this.bots.onRoundStart();
 
     if (this.timerInterval) clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
-      // Derive from wall clock so interval drift never extends the round
       this.timer = Math.max(0, Math.ceil((this.endsAt - Date.now()) / 1000));
       this.emit('clock_tick', { timer: this.timer, endsAt: this.endsAt, serverNow: Date.now() });
 
@@ -253,6 +325,19 @@ export class Room {
         this.bots.tick();
       }
     }, 1000);
+  }
+
+  /** Engineer's one-time scanner: privately reveals whether a player's manual is tampered. */
+  scanPlayer(engineerId, targetId) {
+    if (this.state !== ROOM_STATES.PLAYING || this.scanUsed) return null;
+    if (engineerId !== this.engineerId || targetId === engineerId) return null;
+    const target = this.players.get(targetId);
+    if (!target) return null;
+    this.scanUsed = true;
+    const tampered = this.isSaboteur(targetId);
+    this.emitTo(engineerId, 'scan_result', { targetId, targetName: target.name, tampered });
+    this.broadcastChat(SYSTEM, '🔬 The Engineer just used their scanner on someone...');
+    return { target, tampered };
   }
 
   cutWire(socketId, wireColor) {
@@ -288,12 +373,12 @@ export class Room {
 
     this.bots.onCut();
 
-    if (socketId === this.saboteurId && !isCorrect) {
-      this.endGame('DEFUSED', `ANTI-TAMPER TRIGGERED! ${player.name} — the Saboteur — tried to cut ${wireColor.toUpperCase()} and got caught red-handed. Defusers win!`);
+    if (this.isSaboteur(socketId) && !isCorrect) {
+      this.endGame('DEFUSED', `ANTI-TAMPER TRIGGERED! ${player.name} — a Saboteur — tried to cut ${wireColor.toUpperCase()} and got caught red-handed. Defusers win!`);
     } else if (isForbidden) {
-      this.endGame('EXPLODED', `BOOM! ${player.name} cut the FORBIDDEN ${wireColor.toUpperCase()} wire! Instant detonation. Saboteur wins!`);
+      this.endGame('EXPLODED', `BOOM! ${player.name} cut the FORBIDDEN ${wireColor.toUpperCase()} wire! Instant detonation. Saboteurs win!`);
     } else if (!isCorrect) {
-      this.endGame('EXPLODED', `BOOM! Wrong sequence! ${player.name} cut ${wireColor.toUpperCase()} out of order. Saboteur wins!`);
+      this.endGame('EXPLODED', `BOOM! Wrong sequence! ${player.name} cut ${wireColor.toUpperCase()} out of order. Saboteurs win!`);
     } else if (this.cutWires.length === this.puzzle.cutsNeeded) {
       this.endGame('DEFUSED', `MISSION ACCOMPLISHED! All ${this.puzzle.cutsNeeded} disarm wires severed in perfect sequence. Defusers win!`);
     }
@@ -317,56 +402,69 @@ export class Room {
 
     if (result === 'DEFUSED') {
       this.scores.defusers++;
-      this.players.forEach(p => {
-        if (p.id !== this.saboteurId) p.score += 100;
-      });
+      this.players.forEach(p => { if (!this.isSaboteur(p.id)) p.score += 100; });
     } else if (result === 'EXPLODED') {
       this.scores.saboteurs++;
-      const sab = this.players.get(this.saboteurId);
-      if (sab) sab.score += 150;
+      this.saboteurIds.forEach(id => {
+        const sab = this.players.get(id);
+        if (sab) sab.score += 150;
+      });
     }
 
-    const saboteurPlayer = this.players.get(this.saboteurId);
-    const saboteurName = saboteurPlayer ? saboteurPlayer.name : 'A departed agent';
+    const saboteurs = this.saboteurIds.map(id => {
+      const p = this.players.get(id);
+      return { id, name: p ? p.name : 'A departed agent', avatar: p ? p.avatar : '🦹' };
+    });
+    const saboteurName = saboteurs.map(s => s.name).join(' & ');
 
     this.emit('game_ended', {
       result,
       reason,
+      mode: this.mode,
+      dailyKey: this.mode === 'daily' ? todayKey() : null,
+      elapsed: this.settings.roundDuration - this.timer,
+      saboteurIds: this.saboteurIds,
+      saboteurs,
       saboteurId: this.saboteurId,
       saboteurName,
-      saboteurAvatar: saboteurPlayer ? saboteurPlayer.avatar : '🦹',
+      saboteurAvatar: saboteurs[0] ? saboteurs[0].avatar : '🦹',
+      engineerId: this.engineerId,
       safeSequence: this.puzzle ? this.puzzle.safeCutSequence : [],
       forbiddenWires: this.puzzle ? this.puzzle.forbiddenWires : [],
       cutHistory: this.cutWires.map(({ wire, cutByName, correct }) => ({ wire, cutByName, correct })),
       scores: this.scores,
       hostId: this.hostId,
-      players: Array.from(this.players.values())
+      players: Array.from(this.players.values()),
+      autoReturnMs: this.mode === 'quick' ? QUICK_RETURN_TO_LOBBY_MS : 0
     });
 
+    analytics.matchFinished(this, result);
     kafkaProducer.emitMatchEvent('MATCH_ENDED', {
-      roomCode: this.code,
-      result,
-      reason,
-      saboteurName,
+      roomCode: this.code, result, reason, saboteurName,
       duration: this.settings.roundDuration - this.timer,
       timestamp: Date.now()
     });
-
     dbClient.recordMatch({
-      roomCode: this.code,
-      result,
-      saboteurName,
+      roomCode: this.code, result, saboteurName,
       playerCount: this.players.size,
       timestamp: new Date().toISOString()
     });
+
+    // Public Quick Play rooms keep the party going automatically
+    if (this.mode === 'quick') {
+      clearTimeout(this.loopTimer);
+      this.loopTimer = setTimeout(() => this.resetToLobby(), QUICK_RETURN_TO_LOBBY_MS);
+    }
   }
 
   resetToLobby() {
     if (this.state !== ROOM_STATES.ENDED) return false;
     this.clearTimers();
+    clearTimeout(this.loopTimer);
     this.state = ROOM_STATES.LOBBY;
     this.puzzle = null;
-    this.saboteurId = null;
+    this.saboteurIds = [];
+    this.engineerId = null;
     this.playerAssignments = {};
     this.cutWires = [];
     this.result = null;
@@ -375,11 +473,14 @@ export class Room {
     this.touch();
 
     this.emit('room_reset_lobby', { room: this.serialize() });
+    if (this.mode === 'quick') this.scheduleAutoStart(QUICK_NEXT_START_MS);
     return true;
   }
 
   destroy() {
     this.clearTimers();
+    this.cancelAutoStart();
+    clearTimeout(this.loopTimer);
     this.players.clear();
   }
 
@@ -388,11 +489,16 @@ export class Room {
       code: this.code,
       hostId: this.hostId,
       isPublic: this.isPublic,
+      mode: this.mode,
       state: this.state,
       settings: this.settings,
       maxPlayers: config.game.maxPlayers,
       players: Array.from(this.players.values()),
-      scores: this.scores
+      scores: this.scores,
+      autoStartAt: this.autoStartAt || 0,
+      serverNow: Date.now()
     };
   }
 }
+
+export { QUICK_FIRST_START_MS };
