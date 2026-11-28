@@ -125,7 +125,7 @@ const ROLE_TEXT = {
   en: {
     defuser: 'Share your manual out loud, cross-check with the squad, and cut the wires in the right order. Someone is lying!',
     engineer: 'You are the ENGINEER — a defuser with a one-time scanner. Scan one player to learn if their manual is TAMPERED. Use it wisely (and maybe keep your role secret).',
-    saboteur: 'YOU ARE THE SABOTEUR! Talk the squad into a wrong cut, or stall until time runs out. Careful: if YOU cut a wrong wire yourself, the anti-tamper sensor exposes you and you lose.',
+    saboteur: 'Talk the squad into a wrong cut, or stall until time runs out. Careful: if you cut a wrong wire yourself, the tamper sensor catches you and you lose.',
     fake: 'Fake rule (sell it): ',
     cover: 'Real rule (safe to share): ',
     truth: (seq, rigged) => `Secret truth: the safe order is ${seq}. ${rigged} is rigged.`,
@@ -134,7 +134,7 @@ const ROLE_TEXT = {
   hi: {
     defuser: 'Apna manual zor se padho, squad ke saath cross-check karo, aur sahi order mein wires kaato. Koi jhooth bol raha hai!',
     engineer: 'Tum ENGINEER ho — ek defuser jiske paas ek baar ka scanner hai. Kisi ek player ko scan karo aur pata karo ki uska manual TAMPERED hai ya nahi.',
-    saboteur: 'TUM SABOTEUR HO! Squad ko galat wire katwao, ya time khatam hone tak uljhaao. Dhyan rahe: agar TUMNE khud galat wire kaata, toh anti-tamper sensor tumhe pakad lega aur tum haaroge.',
+    saboteur: 'Squad ko galat wire katwao, ya time khatam hone tak uljhaao. Dhyan rahe: agar tumne khud galat wire kaata, toh tamper sensor pakad lega aur tum haaroge.',
     fake: 'Fake rule (confidence se bolo): ',
     cover: 'Asli rule (share kar sakte ho): ',
     truth: (seq, rigged) => `Secret sach: sahi order ${seq} hai. ${rigged} rigged hai.`,

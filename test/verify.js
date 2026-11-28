@@ -136,7 +136,7 @@ hp.trueClues.forEach(c => {
 });
 const hiAssign = RuleEngine.assignPlayerClues([{ id: 'a', lang: 'hi' }, { id: 'b', lang: 'en' }, { id: 'c', lang: 'en' }], hp, 'c');
 const aOrB = ['a', 'b'].map(id => hiAssign[id].clues.join(' '));
-assert.ok(hiAssign.c.objective.startsWith('YOU ARE'), 'english saboteur text');
+assert.ok(hiAssign.c.objective.startsWith('Talk the squad'), 'english saboteur text');
 console.log('✓ Hinglish clue language');
 
 // 3g. Double saboteurs (7+ players) and the Engineer scanner (5+ players)

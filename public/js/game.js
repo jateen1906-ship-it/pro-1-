@@ -862,7 +862,7 @@ function renderDebrief(data) {
       el('strong', '', cut.cutByName),
       document.createTextNode(' cut '),
       el('strong', '', cut.wire.toUpperCase()),
-      document.createTextNode(cut.correct ? ' — correct' : ' — FATAL')
+      document.createTextNode(cut.correct ? ' (safe)' : ' (wrong)')
     );
     return row;
   });
