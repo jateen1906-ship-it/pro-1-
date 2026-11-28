@@ -10,13 +10,57 @@ class SoundEngine {
   }
 
   init() {
-    if (!this.ctx) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new AudioContext();
+    try {
+      if (!this.ctx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return false;
+        this.ctx = new AudioContext();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return true;
+    } catch {
+      return false;
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
-    }
+  }
+
+  /** Returns true when it is safe to synthesize a sound. */
+  ready() {
+    return this.enabled && this.init() && !document.hidden;
+  }
+
+  _blip(freq, type, dur, vol, delay = 0, endFreq = null) {
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+
+  // Friendly two-note chime when someone joins
+  join() {
+    if (!this.ready()) return;
+    this._blip(660, 'sine', 0.12, 0.12);
+    this._blip(990, 'sine', 0.16, 0.12, 0.09);
+  }
+
+  // Low arming thunk when the round starts
+  armed() {
+    if (!this.ready()) return;
+    this._blip(220, 'sawtooth', 0.25, 0.18, 0, 110);
+    this._blip(880, 'square', 0.08, 0.08, 0.2);
+  }
+
+  // Short buzz for invalid actions
+  error() {
+    if (!this.ready()) return;
+    this._blip(180, 'square', 0.14, 0.1);
   }
 
   toggle() {
@@ -26,8 +70,7 @@ class SoundEngine {
 
   // Mechanical clock tick
   tick() {
-    if (!this.enabled) return;
-    this.init();
+    if (!this.ready()) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
@@ -47,8 +90,7 @@ class SoundEngine {
 
   // High-pitch urgent warning beep
   urgentBeep() {
-    if (!this.enabled) return;
-    this.init();
+    if (!this.ready()) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
@@ -68,8 +110,7 @@ class SoundEngine {
 
   // Wire cutting snip + electrical spark
   wireCut() {
-    if (!this.enabled) return;
-    this.init();
+    if (!this.ready()) return;
     const now = this.ctx.currentTime;
 
     // Metal click
@@ -114,8 +155,7 @@ class SoundEngine {
 
   // Defusal victory arcade chord
   defuseVictory() {
-    if (!this.enabled) return;
-    this.init();
+    if (!this.ready()) return;
     const notes = [440, 554.37, 659.25, 880]; // A major arpeggio
     notes.forEach((freq, idx) => {
       const startTime = this.ctx.currentTime + idx * 0.12;
@@ -138,8 +178,7 @@ class SoundEngine {
 
   // Massive explosion boom
   explosion() {
-    if (!this.enabled) return;
-    this.init();
+    if (!this.ready()) return;
     const now = this.ctx.currentTime;
 
     // Sub-bass rumble
@@ -184,8 +223,7 @@ class SoundEngine {
 
   // Tactile click
   click() {
-    if (!this.enabled) return;
-    this.init();
+    if (!this.ready()) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'square';

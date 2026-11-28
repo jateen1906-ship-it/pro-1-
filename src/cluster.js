@@ -1,27 +1,26 @@
 import cluster from 'cluster';
 import os from 'os';
-import { fileURLToPath } from 'url';
-import path from 'path';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const numCPUs = os.cpus().length;
+/**
+ * Multi-core mode.
+ * IMPORTANT: game rooms live in each worker's memory. Running several workers
+ * requires a load balancer with sticky sessions (e.g. NGINX ip_hash) AND
+ * REDIS_ENABLED=true, otherwise players in the same room can land on different
+ * workers. For most deployments (Render/Railway/Fly free tier) use `npm start`.
+ */
+const numWorkers = parseInt(process.env.WEB_CONCURRENCY || os.cpus().length, 10);
 
 if (cluster.isPrimary) {
-  console.log(`[Master Cluster] Primary process PID: ${process.pid} is spinning up ${numCPUs} worker threads...`);
-  console.log(`[Master Cluster] Multi-core load balancing active.`);
-
-  // Fork workers
-  for (let i = 0; i < numCPUs; i++) {
-    cluster.fork();
+  if (process.env.REDIS_ENABLED !== 'true') {
+    console.warn('[Cluster] WARNING: REDIS_ENABLED is not true. Rooms will NOT be shared between workers.');
   }
+  console.log(`[Cluster] Primary ${process.pid} starting ${numWorkers} workers...`);
+  for (let i = 0; i < numWorkers; i++) cluster.fork();
 
-  cluster.on('exit', (worker, code, signal) => {
-    console.warn(`[Master Cluster] Worker ${worker.process.pid} died (code: ${code}). Respawning replacement worker...`);
+  cluster.on('exit', (worker, code) => {
+    console.warn(`[Cluster] Worker ${worker.process.pid} exited (code ${code}). Respawning...`);
     cluster.fork();
   });
 } else {
-  // Worker process imports and boots the server
   import('./server.js');
 }

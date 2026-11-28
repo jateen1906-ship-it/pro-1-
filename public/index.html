@@ -2,53 +2,64 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DEFUSE: SABOTEUR | Fast-Paced Co-op Bomb Defusal Game</title>
-  <meta name="description" content="Play DEFUSE: SABOTEUR online free in your browser. A high-stakes 45-second multiplayer bomb defusal party game with a secret hidden saboteur.">
-  <meta name="keywords" content="defuse, bomb defusal game, saboteur, social deduction, multiplayer browser game, io games, free web games">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>DEFUSE: SABOTEUR | Free Multiplayer Bomb Defusal Party Game</title>
+  <meta name="description" content="Play DEFUSE: SABOTEUR free in your browser. A 45-second co-op bomb defusal party game for 2-10 friends — but one of you is a secret saboteur. No download, no sign-up.">
+  <meta name="keywords" content="defuse, bomb defusal game, saboteur, social deduction, multiplayer browser game, party game, io games, free web games">
+  <meta name="theme-color" content="#0c0c0c">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Social share previews (Discord, X, WhatsApp) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DEFUSE: SABOTEUR — Defuse the bomb. Catch the saboteur.">
+  <meta property="og:description" content="Free 2-10 player browser party game. Cut the right wires in 45 seconds while one friend secretly tries to blow you up.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="DEFUSE: SABOTEUR">
+  <meta name="twitter:description" content="Defuse the bomb. Catch the saboteur. Free multiplayer party game.">
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💣</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
-  <script src="/socket.io/socket.io.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Backend location. Edit js/config.js when hosting the files separately (e.g. itch.io zip). -->
+  <script src="js/config.js"></script>
 </head>
 <body class="gaming-body">
-  <!-- Glowing Interactive FX Canvas -->
-  <canvas id="fxCanvas"></canvas>
+  <noscript><p style="padding:24px;color:#fff;text-align:center">DEFUSE: SABOTEUR needs JavaScript enabled to play.</p></noscript>
 
-  <!-- High-Resolution Atmospheric Tactical Background -->
-  <div class="bg-wallpaper"></div>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+  <div class="bg-wallpaper" aria-hidden="true"></div>
 
   <div id="app" class="game-wrapper">
-    
-    <!-- Top Professional Gaming Bar -->
+
     <header class="gaming-nav">
       <div class="nav-brand">
-        <div class="nav-logo-icon">💣</div>
+        <div class="nav-logo-icon" aria-hidden="true">💣</div>
         <div class="nav-title-group">
           <span class="nav-title">DEFUSE</span>
           <span class="nav-badge-sabotage">SABOTEUR</span>
         </div>
       </div>
-      
+
       <div class="nav-controls">
-        <div class="ping-pill">
+        <div class="ping-pill" id="connectionPill" data-status="connecting">
           <span class="ping-dot"></span>
-          <span id="connectionBadge">ONLINE</span>
+          <span id="connectionBadge">CONNECTING</span>
         </div>
-        <button id="soundToggleBtn" class="gaming-icon-btn" title="Toggle Sound">🔊</button>
+        <button id="soundToggleBtn" class="gaming-icon-btn" type="button" aria-label="Mute sound" aria-pressed="true">🔊</button>
       </div>
     </header>
 
-    <!-- MAIN VIEW CONTAINER -->
     <main class="game-viewport">
-      
-      <!-- SCREEN 1: HOME / LANDING -->
-      <section id="viewHome" class="screen-view active">
+
+      <!-- SCREEN 1: HOME -->
+      <section id="viewHome" class="screen-view active" aria-label="Main menu">
         <div class="arcade-card hero-card">
-          
+
           <div class="hero-top-badge">
-            <span class="spark-icon">⚡</span> 45-SECOND CO-OP DEFUSAL PARTY GAME
+            <span class="spark-icon" aria-hidden="true">⚡</span> 45-SECOND CO-OP DEFUSAL PARTY GAME
           </div>
 
           <h1 class="hero-game-title">
@@ -56,72 +67,66 @@
             <span class="text-crimson">CATCH THE SABOTEUR.</span>
           </h1>
           <p class="hero-tagline">
-            Work together to cut the right wires before time expires. But watch out—one of your friends has been given fake instructions to blow everyone up!
+            Work together to cut the right wires before time expires. But watch out — one of your friends has been given fake instructions to blow everyone up!
           </p>
 
-          <!-- Player Setup Box -->
           <div class="player-customizer-box">
             <div class="input-block">
               <label for="playerNameInput" class="custom-label">AGENT CALLSIGN (YOUR NAME)</label>
               <div class="input-wrapper">
-                <input type="text" id="playerNameInput" maxlength="15" placeholder="Enter your name..." autocomplete="off" autofocus>
-                <span class="input-glow-bar"></span>
+                <input type="text" id="playerNameInput" maxlength="16" placeholder="Enter your name..." autocomplete="nickname" spellcheck="false" enterkeyhint="go">
               </div>
             </div>
 
             <div class="input-block">
-              <label class="custom-label">CHOOSE YOUR AVATAR</label>
-              <div id="avatarPicker" class="avatar-pod-row">
-                <button class="avatar-pod active" data-avatar="🦊">🦊</button>
-                <button class="avatar-pod" data-avatar="🤖">🤖</button>
-                <button class="avatar-pod" data-avatar="🕵️">🕵️</button>
-                <button class="avatar-pod" data-avatar="💣">💣</button>
-                <button class="avatar-pod" data-avatar="⚡">⚡</button>
-                <button class="avatar-pod" data-avatar="🦹">🦹</button>
-                <button class="avatar-pod" data-avatar="🎯">🎯</button>
-                <button class="avatar-pod" data-avatar="👾">👾</button>
+              <span class="custom-label" id="avatarLabel">CHOOSE YOUR AVATAR</span>
+              <div id="avatarPicker" class="avatar-pod-row" role="radiogroup" aria-labelledby="avatarLabel">
+                <button type="button" class="avatar-pod active" data-avatar="🦊" role="radio" aria-checked="true" aria-label="Fox">🦊</button>
+                <button type="button" class="avatar-pod" data-avatar="🤖" role="radio" aria-checked="false" aria-label="Robot">🤖</button>
+                <button type="button" class="avatar-pod" data-avatar="🕵️" role="radio" aria-checked="false" aria-label="Detective">🕵️</button>
+                <button type="button" class="avatar-pod" data-avatar="💣" role="radio" aria-checked="false" aria-label="Bomb">💣</button>
+                <button type="button" class="avatar-pod" data-avatar="⚡" role="radio" aria-checked="false" aria-label="Lightning">⚡</button>
+                <button type="button" class="avatar-pod" data-avatar="🦹" role="radio" aria-checked="false" aria-label="Villain">🦹</button>
+                <button type="button" class="avatar-pod" data-avatar="🎯" role="radio" aria-checked="false" aria-label="Target">🎯</button>
+                <button type="button" class="avatar-pod" data-avatar="👾" role="radio" aria-checked="false" aria-label="Alien">👾</button>
               </div>
             </div>
           </div>
 
-          <!-- Main Launch Actions -->
           <div class="lobby-action-cluster">
-            
-            <!-- Quick Match / Play with Randoms -->
-            <button id="quickPlayBtn" class="btn-arcade btn-arcade-quickplay">
-              <span class="btn-text">⚡ QUICK PLAY (PLAY WITH RANDOMS)</span>
+            <button id="quickPlayBtn" type="button" class="btn-arcade btn-arcade-quickplay" data-requires-connection>
+              <span class="btn-text">⚡ QUICK PLAY</span>
+              <span class="btn-sub" id="onlineCountLabel">Match with random players</span>
             </button>
 
-            <!-- Room Privacy Choice -->
             <div class="privacy-select-group">
-              <span class="custom-label">ROOM PRIVACY FOR NEW SQUAD:</span>
+              <span class="custom-label">NEW SQUAD PRIVACY</span>
               <div class="pill-switch-group" id="homePrivacySwitch">
-                <button type="button" class="switch-pill active" data-privacy="public">🌐 PUBLIC (OPEN TO ALL)</button>
-                <button type="button" class="switch-pill" data-privacy="private">🔒 PRIVATE (CODE ONLY)</button>
+                <button type="button" class="switch-pill active" data-privacy="public" aria-pressed="true">🌐 PUBLIC</button>
+                <button type="button" class="switch-pill" data-privacy="private" aria-pressed="false">🔒 PRIVATE (CODE ONLY)</button>
               </div>
             </div>
 
-            <!-- Create Custom Squad -->
-            <button id="createRoomBtn" class="btn-arcade btn-arcade-primary">
-              <span class="btn-text">➕ CREATE CUSTOM SQUAD</span>
-            </button>
-
-            <!-- Browse Public Rooms Button -->
-            <button id="openPublicRoomsBtn" class="btn-arcade btn-arcade-browse">
-              <span class="btn-text">🌐 BROWSE PUBLIC ROOMS</span>
-            </button>
+            <div class="home-split-actions">
+              <button id="createRoomBtn" type="button" class="btn-arcade btn-arcade-primary" data-requires-connection>
+                <span class="btn-text">➕ CREATE SQUAD</span>
+              </button>
+              <button id="openPublicRoomsBtn" type="button" class="btn-arcade btn-arcade-browse" data-requires-connection>
+                <span class="btn-text">🌐 BROWSE ROOMS</span>
+              </button>
+            </div>
 
             <div class="arcade-divider">
-              <span>OR ENTER PRIVATE ROOM CODE</span>
+              <span>OR ENTER A ROOM CODE</span>
             </div>
 
-            <div class="join-room-strip">
-              <input type="text" id="joinRoomCodeInput" placeholder="CODE" maxlength="4" class="code-entry-box">
-              <button id="joinRoomBtn" class="btn-arcade btn-arcade-join">JOIN</button>
-            </div>
+            <form class="join-room-strip" id="joinRoomForm" autocomplete="off">
+              <label for="joinRoomCodeInput" class="visually-hidden">Room code</label>
+              <input type="text" id="joinRoomCodeInput" placeholder="CODE" maxlength="4" class="code-entry-box" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="join">
+              <button id="joinRoomBtn" type="submit" class="btn-arcade btn-arcade-join" data-requires-connection>JOIN</button>
+            </form>
           </div>
 
-          <!-- 3-Step Visual Protocol -->
           <div class="quick-protocol-tray">
             <div class="protocol-card">
               <span class="step-badge">1</span>
@@ -141,7 +146,7 @@
               <span class="step-badge">3</span>
               <div>
                 <strong>SEVER WIRES</strong>
-                <p>Cut the safe wires in sequence before the 45s clock hits 0.</p>
+                <p>Cut the safe wires in order before the clock hits 0.</p>
               </div>
             </div>
           </div>
@@ -150,29 +155,26 @@
       </section>
 
       <!-- SCREEN 2: LOBBY -->
-      <section id="viewLobby" class="screen-view">
+      <section id="viewLobby" class="screen-view" aria-label="Lobby">
         <div class="arcade-card lobby-master-card">
-          
-          <!-- TOP NAV: LEAVE BUTTON + PRIVACY BADGE + PLAYER COUNT -->
+
           <div class="lobby-top-toolbar">
-            <button id="leaveRoomBtn" class="btn-back-nav" title="Return to home screen">
-              <span class="back-arrow">←</span> LEAVE SQUAD
+            <button id="leaveRoomBtn" type="button" class="btn-back-nav">
+              <span class="back-arrow" aria-hidden="true">←</span> LEAVE
             </button>
-            
+
             <div class="lobby-toolbar-right">
               <div class="lobby-privacy-pill" id="lobbyPrivacyBadge">
                 <span id="lobbyPrivacyIcon">🌐</span>
                 <span id="lobbyPrivacyText">PUBLIC ROOM</span>
               </div>
-
               <div class="lobby-meta-pill">
                 <span class="live-pulse"></span>
-                <span id="lobbyPlayerCount">1 / 10 AGENTS IN LOBBY</span>
+                <span id="lobbyPlayerCount" aria-live="polite">1 / 10 AGENTS</span>
               </div>
             </div>
           </div>
 
-          <!-- HERO ROOM CODE BANNER -->
           <div class="room-hero-banner">
             <div class="room-code-left">
               <span class="banner-sublabel">ROOM INVITE CODE</span>
@@ -181,108 +183,79 @@
               </div>
             </div>
             <div class="room-code-right">
-              <button id="copyInviteLinkBtn" class="btn-arcade btn-arcade-copy">
-                📋 COPY INVITE LINK
-              </button>
-              <span class="copy-subtext">Share link with friends to join in 1 click!</span>
+              <button id="copyInviteLinkBtn" type="button" class="btn-arcade btn-arcade-copy">📋 COPY INVITE</button>
+              <span class="copy-subtext">Share with friends — they can join with the code or link.</span>
             </div>
           </div>
 
-          <!-- SQUAD ROSTER (10 INTERACTIVE SLOTS) -->
           <div class="roster-tray">
             <div class="tray-title-row">
               <span class="tray-heading">SQUAD ROSTER</span>
-              <span class="tray-caption">Click an empty slot to copy invite link</span>
+              <span class="tray-caption">Best with 3–8 agents</span>
             </div>
-            <div id="lobbyPlayerList" class="player-pods-grid">
-              <!-- Dynamically populated pods with active players and waiting slots -->
-            </div>
+            <div id="lobbyPlayerList" class="player-pods-grid"></div>
           </div>
 
-          <!-- HOST MATCH SETTINGS (INTERACTIVE GAMING PILLS) -->
           <div id="hostControlsPanel" class="host-cockpit-panel">
-            <div class="cockpit-title">
-              <span>⚙️ HOST MISSION SETTINGS</span>
-            </div>
-            
+            <div class="cockpit-title"><span>⚙️ HOST MISSION SETTINGS</span></div>
+
             <div class="cockpit-controls-grid">
-              
-              <!-- Round Duration Switch -->
               <div class="cockpit-group">
-                <span class="group-label">ROUND DURATION:</span>
+                <span class="group-label">ROUND DURATION</span>
                 <div class="pill-switch-group" id="durationSwitchGroup">
                   <button type="button" class="switch-pill" data-val="30">30s ⚡ PANIC</button>
                   <button type="button" class="switch-pill active" data-val="45">45s ⭐ STANDARD</button>
                   <button type="button" class="switch-pill" data-val="60">60s 🎯 TACTICAL</button>
                 </div>
-                <!-- Hidden select for compatibility -->
-                <select id="settingDuration" class="hidden-select">
-                  <option value="30">30</option>
-                  <option value="45" selected>45</option>
-                  <option value="60">60</option>
-                </select>
               </div>
 
-              <!-- Wire Count Switch -->
               <div class="cockpit-group">
-                <span class="group-label">BOMB RIGGING:</span>
+                <span class="group-label">BOMB RIGGING</span>
                 <div class="pill-switch-group" id="wiresSwitchGroup">
                   <button type="button" class="switch-pill active" data-val="4">4 WIRES ⭐ STANDARD</button>
                   <button type="button" class="switch-pill" data-val="5">5 WIRES 🔥 HARDCORE</button>
                 </div>
-                <!-- Hidden select for compatibility -->
-                <select id="settingWires" class="hidden-select">
-                  <option value="4" selected>4</option>
-                  <option value="5">5</option>
-                </select>
               </div>
 
-              <!-- Room Visibility Switch -->
               <div class="cockpit-group">
-                <span class="group-label">ROOM VISIBILITY:</span>
+                <span class="group-label">ROOM VISIBILITY</span>
                 <div class="pill-switch-group" id="lobbyPrivacySwitchGroup">
-                  <button type="button" class="switch-pill active" data-val="public">🌐 PUBLIC (OPEN TO ALL)</button>
-                  <button type="button" class="switch-pill" data-val="private">🔒 PRIVATE (INVITE CODE ONLY)</button>
+                  <button type="button" class="switch-pill active" data-val="public">🌐 PUBLIC</button>
+                  <button type="button" class="switch-pill" data-val="private">🔒 PRIVATE</button>
                 </div>
               </div>
-
             </div>
           </div>
 
-          <!-- LAUNCH GAME FOOTER -->
+          <div id="guestSettingsSummary" class="guest-settings-summary"></div>
+
           <div class="lobby-launch-footer">
-            <button id="startMissionBtn" class="btn-arcade btn-arcade-launch">
-              🚀 LAUNCH MISSION
-            </button>
-            <p id="lobbyWaitingNote" class="waiting-prompt-text">
-              Waiting for players... Need at least 2 agents to initiate countdown.
+            <button id="startMissionBtn" type="button" class="btn-arcade btn-arcade-launch">🚀 LAUNCH MISSION</button>
+            <p id="lobbyWaitingNote" class="waiting-prompt-text" aria-live="polite">
+              Waiting for players... Need at least 2 agents.
             </p>
           </div>
 
         </div>
       </section>
 
-      <!-- SCREEN 3: 5-SECOND BRIEFING -->
-      <section id="viewBriefing" class="screen-view">
+      <!-- SCREEN 3: BRIEFING -->
+      <section id="viewBriefing" class="screen-view" aria-label="Mission briefing">
         <div class="briefing-modal-card">
-          
+
           <div class="countdown-pulse-box">
-            <span class="countdown-header">DETONATION COUNTDOWN IN</span>
-            <div id="briefingTimerDisplay" class="countdown-big-num">5</div>
+            <span class="countdown-header">BOMB ARMS IN</span>
+            <div id="briefingTimerDisplay" class="countdown-big-num" aria-live="assertive">5</div>
           </div>
 
           <div id="roleCard" class="role-reveal-box role-defuser">
             <div class="reveal-badge-tag" id="roleBadge">CLEARANCE GRANTED</div>
             <h2 id="roleTitle" class="reveal-role-title">YOU ARE A DEFUSER</h2>
-            <p id="roleObjective" class="reveal-objective-text">
-              Cross-check instructions with your team. Cut safe wires in order!
-            </p>
+            <p id="roleObjective" class="reveal-objective-text">Cross-check instructions with your team. Cut safe wires in order!</p>
 
             <div class="classified-dossier">
               <span class="dossier-tag">CLASSIFIED MANUAL FRAGMENT (YOUR SCREEN ONLY):</span>
-              <div id="roleClueList" class="dossier-clues">
-                <!-- Injected clues -->
-              </div>
+              <div id="roleClueList" class="dossier-clues"></div>
             </div>
 
             <div id="roleTruthIntel" class="saboteur-truth-banner hidden"></div>
@@ -291,23 +264,22 @@
         </div>
       </section>
 
-      <!-- SCREEN 4: ACTIVE PLAYING (THE BOMB) -->
-      <section id="viewPlaying" class="screen-view">
+      <!-- SCREEN 4: PLAYING -->
+      <section id="viewPlaying" class="screen-view" aria-label="Defuse the bomb">
         <div class="combat-grid">
-          
-          <!-- TOP: HUD TIMER & STATUS -->
-          <div class="hud-timer-card">
+
+          <div class="hud-timer-card" id="hudTimerCard">
             <div class="hud-top-flex">
               <div class="hud-status-badge">
                 <span id="ledArmed" class="status-lamp lamp-red active"></span>
                 <span class="lamp-label">ARMED</span>
               </div>
 
-              <div id="bombClockDisplay" class="hud-clock-face">00:45.00</div>
+              <div id="bombClockDisplay" class="hud-clock-face" role="timer">00:45.00</div>
 
               <div class="hud-status-badge">
                 <span id="ledSafe" class="status-lamp lamp-green"></span>
-                <span class="lamp-label">DEFUSED</span>
+                <span class="lamp-label" id="cutsLeftLabel">DEFUSED</span>
               </div>
             </div>
 
@@ -315,75 +287,64 @@
               <div id="timerProgressFill" class="fuse-fill-bar"></div>
             </div>
 
-            <div id="lastActionNotice" class="hud-ticker-line">
+            <div id="lastActionNotice" class="hud-ticker-line" aria-live="polite">
               DEFUSAL IN PROGRESS: Communicate with your squad before severing wires!
             </div>
           </div>
 
-          <!-- CENTER: 3D BOMB WIRE MODULE -->
           <div class="bomb-ordnance-housing">
             <div class="housing-top-screw-bar">
               <span class="screw-dot"></span>
-              <span class="housing-title">TACTICAL DETONATION CORE // CLICK TO CUT</span>
+              <span class="housing-title">DETONATION CORE // TAP A WIRE TO CUT</span>
               <span class="screw-dot"></span>
             </div>
-
-            <div id="wiresContainer" class="wires-circuit-board">
-              <!-- Dynamically populated 3D interactive wires -->
-            </div>
+            <div id="wiresContainer" class="wires-circuit-board"></div>
           </div>
 
-          <!-- BOTTOM: SPLIT INTEL & RADIO COMMS -->
           <div class="tactical-split-tray">
-            
-            <!-- LEFT: YOUR INTEL -->
+
             <div class="intel-dossier-card">
               <div class="card-bar">
                 <span class="bar-tag">YOUR SECRET MANUAL</span>
                 <span id="sidebarRolePill" class="role-pill-indicator">DEFUSER</span>
               </div>
-              <div id="sidebarCluesContent" class="intel-clues-body">
-                <!-- User's clues -->
-              </div>
+              <div id="sidebarCluesContent" class="intel-clues-body"></div>
             </div>
 
-            <!-- RIGHT: RADIO COMMS & CALLOUTS -->
             <div class="radio-comms-card">
               <div class="card-bar">
-                <span class="bar-tag">SQUAD RADIO FREQUENCY</span>
+                <span class="bar-tag">SQUAD RADIO</span>
               </div>
 
-              <div class="rapid-callouts-row">
-                <button class="callout-pill" data-callout="DON'T CUT BLUE! 🚫">NO BLUE! 🚫</button>
-                <button class="callout-pill" data-callout="CUT RED FIRST! ✂️">CUT RED! ✂️</button>
-                <button class="callout-pill" data-callout="CUT GREEN NEXT! 🟢">CUT GREEN! 🟢</button>
-                <button class="callout-pill" data-callout="WHO HAS THE 1ST WIRE? ❓">WHO'S 1ST? ❓</button>
-                <button class="callout-pill pill-sus" data-callout="SOMEONE IS LYING! SUS! 🤨">YOU'RE SUS! 🤨</button>
+              <div class="rapid-callouts-row" id="calloutRow">
+                <button type="button" class="callout-pill" data-callout="WHO HAS THE FIRST WIRE? ❓">WHO'S 1ST? ❓</button>
+                <button type="button" class="callout-pill" data-callout="WAIT! DON'T CUT YET! ✋">WAIT! ✋</button>
+                <button type="button" class="callout-pill" data-callout="MY MANUAL CONFIRMS IT ✅">CONFIRMED ✅</button>
+                <button type="button" class="callout-pill pill-sus" data-callout="SOMEONE IS LYING! SUS! 🤨">SUS! 🤨</button>
               </div>
 
-              <div id="chatMessages" class="radio-chat-stream"></div>
+              <div id="chatMessages" class="radio-chat-stream" aria-live="polite"></div>
 
-              <form id="chatForm" class="radio-input-bar">
-                <input type="text" id="chatInput" placeholder="Radio your squad..." maxlength="70" autocomplete="off">
-                <button type="submit" class="btn-radio-send">TRANSMIT</button>
+              <form id="chatForm" class="radio-input-bar" autocomplete="off">
+                <label for="chatInput" class="visually-hidden">Message</label>
+                <input type="text" id="chatInput" placeholder="Radio your squad..." maxlength="100" enterkeyhint="send">
+                <button type="submit" class="btn-radio-send">SEND</button>
               </form>
             </div>
 
           </div>
-
         </div>
       </section>
 
-      <!-- SCREEN 5: DEBRIEF / OUTCOME -->
-      <section id="viewEnded" class="screen-view">
+      <!-- SCREEN 5: DEBRIEF -->
+      <section id="viewEnded" class="screen-view" aria-label="Mission debrief">
         <div class="arcade-card debrief-modal-card">
-          
+
           <div id="debriefBanner" class="debrief-hero-banner victory">
             <h2 id="debriefTitle">BOMB DEFUSED!</h2>
             <p id="debriefReason">All detonation conduits were severed in correct order.</p>
           </div>
 
-          <!-- Exposed Saboteur -->
           <div class="saboteur-expose-plate">
             <span class="expose-heading">THE SECRET SABOTEUR WAS:</span>
             <div class="expose-profile">
@@ -395,7 +356,6 @@
             </div>
           </div>
 
-          <!-- Official Truth Breakdown -->
           <div class="mission-truth-plate">
             <div class="truth-column">
               <span class="truth-title">SAFE CUT SEQUENCE</span>
@@ -407,22 +367,20 @@
             </div>
           </div>
 
-          <!-- Action Log -->
           <div class="event-replay-plate">
-            <span class="replay-title">CRISIS CHRONOLOGY:</span>
+            <span class="replay-title">CRISIS CHRONOLOGY</span>
             <div id="revealCutHistory" class="replay-stream"></div>
           </div>
 
-          <!-- Scoreboard -->
           <div class="squad-scores-plate">
-            <span class="replay-title">REPUTATION LEADERBOARD</span>
+            <span class="replay-title">LEADERBOARD</span>
             <div id="scoreboardList" class="scores-grid"></div>
           </div>
 
           <div class="debrief-button-tray">
-            <button id="rematchBtn" class="btn-arcade btn-arcade-launch">
-              🔄 PLAY AGAIN (BACK TO LOBBY)
-            </button>
+            <button id="rematchBtn" type="button" class="btn-arcade btn-arcade-launch">🔄 PLAY AGAIN</button>
+            <p id="rematchWaitNote" class="waiting-prompt-text hidden">Waiting for the host to start a rematch...</p>
+            <button id="debriefLeaveBtn" type="button" class="btn-back-nav">← LEAVE SQUAD</button>
           </div>
 
         </div>
@@ -430,32 +388,45 @@
 
     </main>
 
+    <footer class="site-footer">
+      <span>DEFUSE: SABOTEUR</span>
+      <span aria-hidden="true">·</span>
+      <span>Best with friends on voice chat</span>
+    </footer>
   </div>
 
-  <!-- PUBLIC ROOMS BROWSER MODAL -->
-  <div id="publicRoomsModal" class="modal-backdrop hidden">
+  <!-- PUBLIC ROOMS MODAL -->
+  <div id="publicRoomsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="publicRoomsTitle">
     <div class="modal-card">
       <div class="modal-header">
         <div class="modal-title-group">
-          <span class="modal-icon">🌐</span>
-          <h3 class="modal-title">ACTIVE PUBLIC SQUADS</h3>
+          <span class="modal-icon" aria-hidden="true">🌐</span>
+          <h3 class="modal-title" id="publicRoomsTitle">ACTIVE PUBLIC SQUADS</h3>
         </div>
-        <button id="closePublicRoomsBtn" class="modal-close-btn" title="Close">✕</button>
+        <button id="closePublicRoomsBtn" type="button" class="modal-close-btn" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
-        <p class="modal-subtitle">Join an open public squad and play immediately with other online players:</p>
-        <div id="publicRoomsList" class="public-rooms-tray">
-          <!-- Dynamically populated -->
-        </div>
+        <p class="modal-subtitle">Join an open squad and play immediately:</p>
+        <div id="publicRoomsList" class="public-rooms-tray"></div>
       </div>
       <div class="modal-footer">
-        <button id="refreshPublicRoomsBtn" class="btn-arcade btn-arcade-join">🔄 REFRESH SQUADS</button>
+        <button id="refreshPublicRoomsBtn" type="button" class="btn-arcade btn-arcade-join">🔄 REFRESH</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="/js/audio.js"></script>
-  <script type="module" src="/js/particles.js"></script>
-  <script type="module" src="/js/game.js"></script>
+  <!-- CONNECTION OVERLAY -->
+  <div id="connectionOverlay" class="connection-overlay hidden" role="alertdialog" aria-live="assertive">
+    <div class="connection-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <strong id="connectionOverlayTitle">RECONNECTING...</strong>
+      <p id="connectionOverlayText">Hold tight, re-establishing secure uplink.</p>
+      <button id="connectionRetryBtn" type="button" class="btn-arcade btn-arcade-join hidden">RETRY</button>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="js/game.js"></script>
 </body>
 </html>

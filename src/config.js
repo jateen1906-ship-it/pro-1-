@@ -18,7 +18,7 @@ export const config = {
   // Kafka configuration for telemetry / match analytics
   kafka: {
     enabled: process.env.KAFKA_ENABLED === 'true',
-    clientId: process.env.KAFKA_CLIENT_ID || 'tick-tick-sabotage',
+    clientId: process.env.KAFKA_CLIENT_ID || 'defuse-saboteur',
     brokers: (process.env.KAFKA_BROKERS || 'localhost:9092').split(','),
     topicMatchEvents: process.env.KAFKA_TOPIC_MATCH_EVENTS || 'bomb.match.events',
   },
@@ -26,7 +26,7 @@ export const config = {
   // Database configuration
   db: {
     enabled: process.env.DB_ENABLED === 'true',
-    url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/tick_tick_sabotage',
+    url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/defuse_saboteur',
   },
 
   // Game defaults
@@ -34,6 +34,7 @@ export const config = {
     defaultRoundTime: 45, // seconds
     minPlayers: 2,        // can test with 2, best with 3-8
     maxPlayers: 10,
-    availableWires: ['red', 'blue', 'green', 'yellow', 'purple']
+    availableWires: ['red', 'blue', 'green', 'yellow', 'purple'],
+    reconnectGraceMs: parseInt(process.env.RECONNECT_GRACE_MS || '20000', 10)
   }
 };

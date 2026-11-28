@@ -1,846 +1,976 @@
 import { sound } from './audio.js';
 import { particles } from './particles.js';
 
-// Game Client State
+/* =========================================================
+   Utilities
+   ========================================================= */
+
+// localStorage can throw inside sandboxed iframes (itch.io, portals) — never let it crash the game.
+const storage = {
+  get(key, fallback = '') {
+    try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* ignore */ }
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+
+/** Create an element safely (text is never parsed as HTML). */
+function el(tag, className = '', text = '') {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== '') node.textContent = text;
+  return node;
+}
+
+const SERVER_URL = (window.SERVER_URL || '').replace(/\/+$/, '');
+const CDN_SOCKET_IO = 'https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js';
+const AVATARS = ['🦊', '🤖', '🕵️', '💣', '⚡', '🦹', '🎯', '👾'];
+const WIRE_HEX = { red: '#ff3344', blue: '#3b9bff', green: '#22e08a', yellow: '#ffcc00', purple: '#b86bff' };
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+async function loadSocketIo() {
+  if (window.io) return;
+  try {
+    await loadScript(`${SERVER_URL}/socket.io/socket.io.js`);
+  } catch {
+    await loadScript(CDN_SOCKET_IO);
+  }
+}
+
+function randomAgentName() {
+  return `Agent_${Math.floor(Math.random() * 9000 + 1000)}`;
+}
+
+/* =========================================================
+   State
+   ========================================================= */
 const state = {
   socket: null,
-  playerId: null,
-  playerName: localStorage.getItem('tts_name') || '',
-  playerAvatar: localStorage.getItem('tts_avatar') || '🦊',
+  playerName: storage.get('ds_name'),
+  playerAvatar: AVATARS.includes(storage.get('ds_avatar')) ? storage.get('ds_avatar') : '🦊',
   createPrivacy: 'public',
   currentRoom: null,
-  myRole: null,
   isSaboteur: false,
   myClues: [],
   truthIntel: null,
   isHost: false,
-  timerValue: 45
+  endsAt: 0,
+  clockOffset: 0,
+  roundDuration: 45,
+  clockRaf: null,
+  lastWholeSecond: null,
+  everConnected: false
 };
 
-// DOM Elements
 const views = {
-  home: document.getElementById('viewHome'),
-  lobby: document.getElementById('viewLobby'),
-  briefing: document.getElementById('viewBriefing'),
-  playing: document.getElementById('viewPlaying'),
-  ended: document.getElementById('viewEnded')
+  home: $('viewHome'),
+  lobby: $('viewLobby'),
+  briefing: $('viewBriefing'),
+  playing: $('viewPlaying'),
+  ended: $('viewEnded')
 };
+let currentView = 'home';
 
-// Switch Views
-function showView(viewKey) {
-  Object.keys(views).forEach(key => {
-    views[key].classList.toggle('active', key === viewKey);
+function showView(key) {
+  if (currentView === key) return;
+  currentView = key;
+  Object.entries(views).forEach(([k, v]) => v.classList.toggle('active', k === key));
+  document.body.dataset.view = key;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (key !== 'playing') stopClock();
+  if (key === 'home') refreshOnlineCount();
+}
+
+/* =========================================================
+   Toasts & busy states
+   ========================================================= */
+function toast(message, type = 'info', ms = 3200) {
+  const stack = $('toastStack');
+  if (!stack) return;
+  const t = el('div', `toast toast-${type}`, message);
+  t.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  stack.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => {
+    t.classList.remove('show');
+    t.addEventListener('transitionend', () => t.remove(), { once: true });
+    setTimeout(() => t.remove(), 600);
+  }, ms);
+  while (stack.children.length > 4) stack.firstChild.remove();
+}
+
+function setBusy(btn, busy) {
+  if (!btn) return;
+  btn.disabled = busy;
+  btn.classList.toggle('is-busy', busy);
+  btn.setAttribute('aria-busy', String(busy));
+}
+
+/** Emit with acknowledgement + timeout so buttons never hang forever. */
+function emitAck(event, payload, timeoutMs = 6000) {
+  return new Promise((resolve) => {
+    if (!state.socket || !state.socket.connected) {
+      resolve({ success: false, error: 'Not connected to the server. Retrying...' });
+      return;
+    }
+    state.socket.timeout(timeoutMs).emit(event, payload, (err, res) => {
+      if (err) resolve({ success: false, error: 'Server did not respond. Please try again.' });
+      else resolve(res || { success: false, error: 'Unexpected server response.' });
+    });
   });
 }
 
-// Initialize Socket.io Connection
+/* =========================================================
+   Socket
+   ========================================================= */
+function setConnectionStatus(status) {
+  const pill = $('connectionPill');
+  const badge = $('connectionBadge');
+  const labels = { online: 'ONLINE', offline: 'OFFLINE', connecting: 'CONNECTING' };
+  if (pill) pill.dataset.status = status;
+  if (badge) badge.textContent = labels[status] || status;
+  document.querySelectorAll('[data-requires-connection]').forEach(b => {
+    b.classList.toggle('is-disabled', status !== 'online');
+  });
+}
+
+function showOverlay(show, title, text, retry = false) {
+  const overlay = $('connectionOverlay');
+  if (!overlay) return;
+  overlay.classList.toggle('hidden', !show);
+  if (title) $('connectionOverlayTitle').textContent = title;
+  if (text) $('connectionOverlayText').textContent = text;
+  $('connectionRetryBtn').classList.toggle('hidden', !retry);
+}
+
 function initSocket() {
-  // If hosted on itch.io or external CDN, point to your backend server URL
-  const backendUrl = window.SERVER_URL || undefined;
-
-  state.socket = io(backendUrl, {
+  state.socket = window.io(SERVER_URL || undefined, {
+    transports: ['websocket', 'polling'],
     reconnection: true,
-    reconnectionAttempts: 5,
-    reconnectionDelay: 1000
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 800,
+    reconnectionDelayMax: 5000,
+    timeout: 10000
+  });
+  const s = state.socket;
+
+  s.on('connect', () => {
+    setConnectionStatus('online');
+    showOverlay(false);
+
+    if (state.currentRoom && !s.recovered) {
+      // Server no longer has our seat — reset cleanly instead of leaving a ghost lobby.
+      resetToHome();
+      toast('Connection lost — you were removed from the squad.', 'error', 4500);
+    } else if (state.everConnected && state.currentRoom) {
+      toast('Reconnected!', 'success');
+    }
+    state.everConnected = true;
+    refreshOnlineCount();
   });
 
-  const connectionBadge = document.getElementById('connectionBadge');
+  s.on('disconnect', (reason) => {
+    setConnectionStatus('offline');
+    if (reason === 'io client disconnect') return;
+    if (state.currentRoom) showOverlay(true, 'RECONNECTING...', 'Hold tight — your seat is saved for a few seconds.');
+  });
 
-  state.socket.on('connect', () => {
-    state.playerId = state.socket.id;
-    if (connectionBadge) {
-      connectionBadge.textContent = 'ONLINE';
-      connectionBadge.className = 'badge badge-connected';
-    }
-    console.log('[Socket] Connected with ID:', state.playerId);
-    
-    // Check if URL has ?room=CODE
-    const urlParams = new URLSearchParams(window.location.search);
-    const roomParam = urlParams.get('room');
-    if (roomParam && views.home.classList.contains('active')) {
-      const codeInput = document.getElementById('joinRoomCodeInput');
-      if (codeInput) codeInput.value = roomParam.toUpperCase();
+  s.on('connect_error', () => {
+    setConnectionStatus('connecting');
+    if (!state.everConnected) {
+      showOverlay(true, 'CONNECTING TO SERVER', 'Waking up the server — this can take up to 30 seconds on first load.', true);
     }
   });
 
-  state.socket.on('disconnect', () => {
-    if (connectionBadge) {
-      connectionBadge.textContent = 'OFFLINE';
-      connectionBadge.className = 'badge badge-disconnected';
-    }
-  });
+  s.on('server_restarting', () => toast('Server is restarting for an update. Hang tight!', 'warn', 5000));
 
-  // Player Joined
-  state.socket.on('player_joined', ({ player, room }) => {
+  s.on('player_joined', ({ player, room }) => {
     state.currentRoom = room;
     updateLobbyUI();
-    sound.click();
-    addChatMessage({
-      senderName: 'SYSTEM',
-      message: `${player.name} joined the squad.`,
-      isSystem: true
-    });
+    sound.join();
+    toast(`${player.avatar} ${player.name} joined the squad`, 'info', 2200);
+    addSystemMessage(`${player.name} joined the squad.`);
   });
 
-  // Player Left
-  state.socket.on('player_left', ({ playerName, room }) => {
+  s.on('player_left', ({ playerName, room }) => {
+    const wasHost = state.isHost;
     state.currentRoom = room;
-    checkHostStatus();
     updateLobbyUI();
-    addChatMessage({
-      senderName: 'SYSTEM',
-      message: `${playerName} disconnected from the squad.`,
-      isSystem: true
-    });
+    if (currentView === 'ended') updateRematchControls();
+    addSystemMessage(`${playerName} left the squad.`);
+    if (currentView === 'lobby') toast(`${playerName} left`, 'info', 2000);
+    if (!wasHost && state.isHost) toast('You are now the host 👑', 'success');
   });
 
-  // Settings Updated
-  state.socket.on('settings_updated', ({ settings }) => {
-    if (state.currentRoom) {
-      state.currentRoom.settings = settings;
-    }
-    const durationSelect = document.getElementById('settingDuration');
-    const wiresSelect = document.getElementById('settingWires');
-    if (durationSelect) durationSelect.value = settings.roundDuration;
-    if (wiresSelect) wiresSelect.value = settings.wireCount;
+  s.on('settings_updated', ({ settings, isPublic }) => {
+    if (!state.currentRoom) return;
+    state.currentRoom.settings = settings;
+    if (typeof isPublic === 'boolean') state.currentRoom.isPublic = isPublic;
+    updateLobbyUI();
   });
 
-  // Role Assignment
-  state.socket.on('role_assigned', (data) => {
-    state.myRole = data.role;
-    state.isSaboteur = data.isSaboteur;
-    state.myClues = data.clues;
+  s.on('role_assigned', (data) => {
+    state.isSaboteur = Boolean(data.isSaboteur);
+    state.myClues = Array.isArray(data.clues) ? data.clues : [];
     state.truthIntel = data.truthIntel;
-
     renderRoleBriefing(data);
   });
 
-  // Briefing Started (5-second countdown)
-  state.socket.on('briefing_started', ({ countdown, activeWires }) => {
+  s.on('briefing_started', ({ countdown, activeWires }) => {
+    if (state.currentRoom) state.currentRoom.state = 'BRIEFING';
+    $('chatMessages').replaceChildren();
+    setBriefingCount(countdown);
     showView('briefing');
     sound.urgentBeep();
     renderWires(activeWires);
   });
 
-  state.socket.on('briefing_tick', ({ countdown }) => {
-    const timerDisplay = document.getElementById('briefingTimerDisplay');
-    if (timerDisplay) timerDisplay.textContent = countdown;
-    sound.urgentBeep();
+  s.on('briefing_tick', ({ countdown }) => {
+    setBriefingCount(countdown);
+    if (countdown > 0) sound.urgentBeep();
   });
 
-  // Game Started
-  state.socket.on('game_started', ({ duration, activeWires, wireStatus }) => {
-    showView('playing');
-    state.timerValue = duration;
-    updateClockDisplay(duration);
+  s.on('game_started', ({ duration, endsAt, serverNow, activeWires, wireStatus, cutsNeeded }) => {
+    if (state.currentRoom) state.currentRoom.state = 'PLAYING';
+    state.roundDuration = duration;
+    syncClock(endsAt, serverNow);
     renderWires(activeWires, wireStatus);
-    
-    // Update sidebar clues
     renderSidebarIntel();
+    setCutsLeft(cutsNeeded);
+    showView('playing');
+    sound.armed();
 
-    const ticker = document.getElementById('lastActionNotice');
-    if (ticker) ticker.textContent = 'DEFUSAL ACTIVE: Cross-check rules before cutting!';
-
-    const ledArmed = document.getElementById('ledArmed');
-    const ledSafe = document.getElementById('ledSafe');
-    if (ledArmed) ledArmed.classList.add('active');
-    if (ledSafe) ledSafe.classList.remove('active');
+    $('lastActionNotice').textContent = 'DEFUSAL ACTIVE: Cross-check rules before cutting!';
+    $('ledArmed').classList.add('active');
+    $('ledSafe').classList.remove('active');
+    startClock();
   });
 
-  // Clock Tick
-  state.socket.on('clock_tick', ({ timer }) => {
-    state.timerValue = timer;
-    updateClockDisplay(timer);
-
-    if (timer <= 10) {
-      sound.urgentBeep();
-    } else {
-      sound.tick();
-    }
+  s.on('clock_tick', ({ timer, endsAt, serverNow }) => {
+    if (endsAt) syncClock(endsAt, serverNow);
+    if (timer <= 10) sound.urgentBeep();
+    else sound.tick();
   });
 
-  // Wire Cut Event
-  state.socket.on('wire_cut_event', ({ wire, cutByName, correct, wireStatus, cutsRemaining }) => {
+  s.on('wire_cut_event', ({ wire, cutByName, correct, cutsRemaining }) => {
     sound.wireCut();
-    
-    // Find wire element and trigger spark particles
-    const wireEl = document.querySelector(`.wire-row[data-wire="${wire}"]`);
-    if (wireEl) {
-      wireEl.classList.add('cut');
-      const rect = wireEl.getBoundingClientRect();
-      particles.createSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, 45, getWireHexColor(wire));
+    const row = document.querySelector(`.wire-row[data-wire="${CSS.escape(wire)}"]`);
+    if (row) {
+      row.classList.add('cut', correct ? 'cut-safe' : 'cut-fatal');
+      row.disabled = true;
+      row.setAttribute('aria-label', `${wire} wire, cut`);
+      const r = row.getBoundingClientRect();
+      particles.createSparks(r.left + r.width / 2, r.top + r.height / 2, 45, WIRE_HEX[wire] || '#fff');
     }
-
-    const ticker = document.getElementById('lastActionNotice');
-    if (ticker) {
-      if (correct) {
-        ticker.innerHTML = `<span class="text-green">✓ ${cutByName} cut ${wire.toUpperCase()} (SAFE). ${cutsRemaining} cuts remaining!</span>`;
-      } else {
-        ticker.innerHTML = `<span class="text-red">⚠ ${cutByName} cut ${wire.toUpperCase()}! WRONG WIRE!</span>`;
-      }
-    }
+    const ticker = $('lastActionNotice');
+    ticker.replaceChildren(el('span', correct ? 'text-green' : 'text-red',
+      correct
+        ? `✓ ${cutByName} cut ${wire.toUpperCase()} (SAFE). ${cutsRemaining} cut${cutsRemaining === 1 ? '' : 's'} remaining!`
+        : `⚠ ${cutByName} cut ${wire.toUpperCase()}! WRONG WIRE!`));
+    ticker.classList.remove('flash');
+    void ticker.offsetWidth;
+    ticker.classList.add('flash');
+    if (correct) setCutsLeft(cutsRemaining);
   });
 
-  // Game Ended
-  state.socket.on('game_ended', (data) => {
-    showView('ended');
-    renderDebrief(data);
+  s.on('game_ended', (data) => {
+    stopClock();
+    if (state.currentRoom) {
+      state.currentRoom.state = 'ENDED';
+      state.currentRoom.hostId = data.hostId;
+      state.currentRoom.players = data.players;
+    }
+    if (data.result === 'DEFUSED') $('ledSafe').classList.add('active');
+    // Let the final wire-cut animation land before switching screens
+    setTimeout(() => {
+      showView('ended');
+      renderDebrief(data);
+    }, data.result === 'ABORTED' ? 0 : 650);
   });
 
-  // Reset to Lobby
-  state.socket.on('room_reset_lobby', ({ room }) => {
+  s.on('room_reset_lobby', ({ room }) => {
     state.currentRoom = room;
-    checkHostStatus();
     updateLobbyUI();
     showView('lobby');
   });
 
-  // Chat Received
-  state.socket.on('new_chat', (msg) => {
-    addChatMessage(msg);
-  });
+  s.on('new_chat', (msg) => addChatMessage(msg));
 }
 
-// Helpers
-function getWireHexColor(color) {
-  switch (color) {
-    case 'red': return '#ff3344';
-    case 'blue': return '#0099ff';
-    case 'green': return '#00ff88';
-    case 'yellow': return '#ffcc00';
-    case 'purple': return '#bb44ff';
-    default: return '#ffffff';
-  }
+/* =========================================================
+   Clock (smooth, server-authoritative)
+   ========================================================= */
+function syncClock(endsAt, serverNow) {
+  state.endsAt = endsAt;
+  if (serverNow) state.clockOffset = serverNow - Date.now();
 }
 
-function updateClockDisplay(seconds) {
-  const display = document.getElementById('bombClockDisplay');
-  const meter = document.getElementById('timerProgressFill');
-
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  const formatted = `0${mins}:${secs < 10 ? '0' : ''}${secs}.00`;
-
-  if (display) {
-    display.textContent = formatted;
-    if (seconds <= 10) {
-      display.style.color = '#ff1122';
-      display.style.textShadow = '0 0 30px rgba(255,17,34,0.9)';
-    } else {
-      display.style.color = 'var(--accent-red)';
-      display.style.textShadow = '0 0 20px var(--accent-red-glow)';
-    }
-  }
-
-  if (meter && state.currentRoom && state.currentRoom.settings) {
-    const total = state.currentRoom.settings.roundDuration || 45;
-    const pct = Math.max(0, (seconds / total) * 100);
-    meter.style.width = `${pct}%`;
-  }
+function remainingMs() {
+  return Math.max(0, state.endsAt - (Date.now() + state.clockOffset));
 }
 
+function renderClock() {
+  const ms = remainingMs();
+  const totalSec = Math.floor(ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  const cs = Math.floor((ms % 1000) / 10);
+  $('bombClockDisplay').textContent =
+    `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+
+  const pct = Math.max(0, Math.min(100, (ms / (state.roundDuration * 1000)) * 100));
+  $('timerProgressFill').style.transform = `scaleX(${pct / 100})`;
+
+  const urgent = ms <= 10000;
+  $('hudTimerCard').classList.toggle('urgent', urgent);
+  document.body.classList.toggle('danger-pulse', urgent && ms > 0);
+
+  state.clockRaf = requestAnimationFrame(renderClock);
+}
+
+function startClock() {
+  stopClock();
+  state.clockRaf = requestAnimationFrame(renderClock);
+}
+
+function stopClock() {
+  if (state.clockRaf) cancelAnimationFrame(state.clockRaf);
+  state.clockRaf = null;
+  document.body.classList.remove('danger-pulse');
+}
+
+function setCutsLeft(n) {
+  const label = $('cutsLeftLabel');
+  if (label) label.textContent = n > 0 ? `${n} TO GO` : 'DEFUSED';
+}
+
+function setBriefingCount(n) {
+  const d = $('briefingTimerDisplay');
+  d.textContent = Math.max(0, n);
+  d.classList.remove('pop');
+  void d.offsetWidth;
+  d.classList.add('pop');
+}
+
+/* =========================================================
+   Lobby
+   ========================================================= */
 function checkHostStatus() {
-  if (!state.currentRoom) return;
-  state.isHost = (state.currentRoom.hostId === state.socket.id);
-  const hostPanel = document.getElementById('hostControlsPanel');
-  const startBtn = document.getElementById('startMissionBtn');
-  const waitNote = document.getElementById('lobbyWaitingNote');
+  if (!state.currentRoom || !state.socket) return;
+  state.isHost = state.currentRoom.hostId === state.socket.id;
+  const count = state.currentRoom.players.length;
+  const minPlayers = 2;
 
-  if (hostPanel) hostPanel.style.display = state.isHost ? 'block' : 'none';
-  if (startBtn) startBtn.style.display = state.isHost ? 'inline-flex' : 'none';
-  if (waitNote) waitNote.style.display = state.isHost ? 'block' : 'none';
-}
+  $('hostControlsPanel').classList.toggle('hidden', !state.isHost);
+  $('guestSettingsSummary').classList.toggle('hidden', state.isHost);
+  $('startMissionBtn').classList.toggle('hidden', !state.isHost);
 
-function updateSettingsPills(settings) {
-  if (!settings) return;
-  const durationPills = document.querySelectorAll('#durationSwitchGroup .switch-pill');
-  durationPills.forEach(pill => {
-    pill.classList.toggle('active', parseInt(pill.dataset.val, 10) === parseInt(settings.roundDuration, 10));
-  });
+  const startBtn = $('startMissionBtn');
+  startBtn.disabled = count < minPlayers;
 
-  const wirePills = document.querySelectorAll('#wiresSwitchGroup .switch-pill');
-  wirePills.forEach(pill => {
-    pill.classList.toggle('active', parseInt(pill.dataset.val, 10) === parseInt(settings.wireCount, 10));
-  });
-
-  const durationSelect = document.getElementById('settingDuration');
-  const wiresSelect = document.getElementById('settingWires');
-  if (durationSelect) durationSelect.value = settings.roundDuration;
-  if (wiresSelect) wiresSelect.value = settings.wireCount;
+  const note = $('lobbyWaitingNote');
+  if (state.isHost) {
+    note.textContent = count < minPlayers
+      ? `Waiting for players... Need at least ${minPlayers} agents. Share the code!`
+      : `${count} agents ready. Launch when your squad is set!`;
+  } else {
+    note.textContent = 'Waiting for the host to launch the mission...';
+  }
 }
 
 function updateLobbyUI() {
-  if (!state.currentRoom) return;
+  const room = state.currentRoom;
+  if (!room) return;
   checkHostStatus();
+  const max = room.maxPlayers || 10;
 
-  const codeDisplay = document.getElementById('displayRoomCode');
-  const countDisplay = document.getElementById('lobbyPlayerCount');
-  const listContainer = document.getElementById('lobbyPlayerList');
+  $('displayRoomCode').textContent = room.code;
+  $('lobbyPlayerCount').textContent = `${room.players.length} / ${max} AGENTS`;
 
-  if (codeDisplay) codeDisplay.textContent = state.currentRoom.code;
-  if (countDisplay) countDisplay.textContent = `${state.currentRoom.players.length} / 10 AGENTS IN LOBBY`;
-
-  if (listContainer) {
-    listContainer.innerHTML = '';
-    
-    // Render current active players
-    state.currentRoom.players.forEach(p => {
-      const card = document.createElement('div');
-      card.className = 'player-pod-active';
-      card.innerHTML = `
-        <span class="pod-avatar">${p.avatar || '👤'}</span>
-        <span class="pod-name">${p.name}</span>
-        ${p.isHost ? '<span class="pod-host-pill">👑 HOST</span>' : '<span class="pod-ready-pill">READY</span>'}
-      `;
-      listContainer.appendChild(card);
-    });
-
-    // Fill remaining slots up to 10 with interactive "Invite Friend" pods
-    const emptySlotsCount = Math.max(0, 10 - state.currentRoom.players.length);
-    for (let i = 0; i < emptySlotsCount; i++) {
-      const emptyPod = document.createElement('div');
-      emptyPod.className = 'player-pod-empty';
-      emptyPod.title = 'Click to copy invite link!';
-      emptyPod.innerHTML = `
-        <span class="empty-plus">+</span>
-        <span class="empty-label">INVITE FRIEND</span>
-      `;
-      emptyPod.addEventListener('click', () => {
-        sound.click();
-        copyInviteLink();
-      });
-      listContainer.appendChild(emptyPod);
-    }
-  }
-
-  // Update Settings UI
-  if (state.currentRoom.settings) {
-    updateSettingsPills(state.currentRoom.settings);
-  }
-
-  // Update Privacy Badge & Switch
-  const isPub = (state.currentRoom.isPublic !== false);
-  const privBadge = document.getElementById('lobbyPrivacyBadge');
-  const privIcon = document.getElementById('lobbyPrivacyIcon');
-  const privText = document.getElementById('lobbyPrivacyText');
-  if (privBadge) privBadge.classList.toggle('private', !isPub);
-  if (privIcon) privIcon.textContent = isPub ? '🌐' : '🔒';
-  if (privText) privText.textContent = isPub ? 'PUBLIC ROOM' : 'PRIVATE ROOM';
-
-  const lobbyPrivPills = document.querySelectorAll('#lobbyPrivacySwitchGroup .switch-pill');
-  lobbyPrivPills.forEach(pill => {
-    pill.classList.toggle('active', pill.dataset.val === (isPub ? 'public' : 'private'));
+  const list = $('lobbyPlayerList');
+  const frag = document.createDocumentFragment();
+  room.players.forEach(p => {
+    const card = el('div', 'player-pod-active');
+    if (p.id === state.socket.id) card.classList.add('is-me');
+    card.append(
+      el('span', 'pod-avatar', p.avatar || '👤'),
+      el('span', 'pod-name', p.name + (p.id === state.socket.id ? ' (you)' : '')),
+      p.id === room.hostId ? el('span', 'pod-host-pill', '👑 HOST') : el('span', 'pod-ready-pill', 'READY')
+    );
+    frag.appendChild(card);
   });
 
-  // Update URL without page refresh
-  const newUrl = `${window.location.origin}${window.location.pathname}?room=${state.currentRoom.code}`;
-  window.history.replaceState({ path: newUrl }, '', newUrl);
+  for (let i = room.players.length; i < max; i++) {
+    const empty = el('button', 'player-pod-empty');
+    empty.type = 'button';
+    empty.title = 'Copy invite link';
+    empty.append(el('span', 'empty-plus', '+'), el('span', 'empty-label', 'INVITE'));
+    empty.addEventListener('click', () => { sound.click(); copyInviteLink(); });
+    frag.appendChild(empty);
+  }
+  list.replaceChildren(frag);
+
+  const settings = room.settings || {};
+  const setActive = (selector, val) => {
+    document.querySelectorAll(selector).forEach(p => {
+      const on = String(p.dataset.val) === String(val);
+      p.classList.toggle('active', on);
+      p.setAttribute('aria-pressed', String(on));
+    });
+  };
+  setActive('#durationSwitchGroup .switch-pill', settings.roundDuration);
+  setActive('#wiresSwitchGroup .switch-pill', settings.wireCount);
+
+  const isPub = room.isPublic !== false;
+  setActive('#lobbyPrivacySwitchGroup .switch-pill', isPub ? 'public' : 'private');
+  $('lobbyPrivacyBadge').classList.toggle('private', !isPub);
+  $('lobbyPrivacyIcon').textContent = isPub ? '🌐' : '🔒';
+  $('lobbyPrivacyText').textContent = isPub ? 'PUBLIC ROOM' : 'PRIVATE ROOM';
+
+  $('guestSettingsSummary').textContent =
+    `⏱ ${settings.roundDuration || 45}s round  ·  🧨 ${settings.wireCount || 4} wires  ·  ${isPub ? '🌐 Public' : '🔒 Private'}`;
+
+  updateUrlRoom(room.code);
+}
+
+function updateUrlRoom(code) {
+  try {
+    const url = new URL(window.location.href);
+    if (code) url.searchParams.set('room', code);
+    else url.searchParams.delete('room');
+    window.history.replaceState({}, '', url);
+  } catch { /* sandboxed iframes may block history */ }
+}
+
+function inviteUrl() {
+  const base = window.SHARE_URL || `${window.location.origin}${window.location.pathname}`;
+  try {
+    const url = new URL(base);
+    url.searchParams.set('room', state.currentRoom.code);
+    return url.toString();
+  } catch {
+    return base;
+  }
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Fallback for iframes without clipboard permission
+    const ta = el('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
+}
+
+async function copyInviteLink() {
+  if (!state.currentRoom) return;
+  const code = state.currentRoom.code;
+  const text = `Join my DEFUSE: SABOTEUR squad! Room code: ${code}\n${inviteUrl()}`;
+  const ok = await copyText(text);
+  const btn = $('copyInviteLinkBtn');
+  if (ok) {
+    btn.textContent = '✓ COPIED!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 COPY INVITE'; btn.classList.remove('copied'); }, 2000);
+    toast('Invite copied — paste it to your friends!', 'success', 2200);
+  } else {
+    toast(`Share this room code: ${code}`, 'info', 5000);
+  }
+}
+
+function enterRoom(room) {
+  state.currentRoom = room;
+  $('chatMessages').replaceChildren();
+  updateLobbyUI();
+  showView('lobby');
+}
+
+function resetToHome() {
+  state.currentRoom = null;
+  state.isHost = false;
+  stopClock();
+  showOverlay(false);
+  updateUrlRoom(null);
+  showView('home');
+}
+
+/* =========================================================
+   Briefing / Playing / Debrief rendering
+   ========================================================= */
+function clueParagraph(text) {
+  const p = el('p', 'clue-line');
+  p.append(el('strong', '', '• '), document.createTextNode(text));
+  return p;
 }
 
 function renderRoleBriefing(data) {
-  const roleCard = document.getElementById('roleCard');
-  const roleBadge = document.getElementById('roleBadge');
-  const roleTitle = document.getElementById('roleTitle');
-  const roleObjective = document.getElementById('roleObjective');
-  const clueList = document.getElementById('roleClueList');
-  const truthBox = document.getElementById('roleTruthIntel');
+  const card = $('roleCard');
+  const title = $('roleTitle');
+  const truth = $('roleTruthIntel');
 
-  if (data.isSaboteur) {
-    roleCard.className = 'role-card role-saboteur';
-    roleBadge.textContent = '💀 TOP SECRET: INSIDE SABOTEUR';
-    roleTitle.textContent = 'YOU ARE THE SABOTEUR';
-    roleTitle.style.color = 'var(--accent-red)';
-    roleObjective.textContent = data.objective;
+  card.className = `role-reveal-box ${data.isSaboteur ? 'role-saboteur' : 'role-defuser'} reveal-in`;
+  $('roleBadge').textContent = data.isSaboteur ? '💀 TOP SECRET: INSIDE SABOTEUR' : '🛡️ CLEARANCE: SQUAD DEFUSER';
+  title.textContent = data.isSaboteur ? 'YOU ARE THE SABOTEUR' : 'YOU ARE A DEFUSER';
+  title.style.color = data.isSaboteur ? 'var(--destructive)' : 'var(--success)';
+  $('roleObjective').textContent = data.objective || '';
 
-    if (truthBox) {
-      truthBox.classList.remove('hidden');
-      truthBox.textContent = data.truthIntel || '';
-    }
+  if (data.isSaboteur && data.truthIntel) {
+    truth.textContent = data.truthIntel;
+    truth.classList.remove('hidden');
   } else {
-    roleCard.className = 'role-card role-defuser';
-    roleBadge.textContent = '🛡️ CLEARANCE: SQUAD DEFUSER';
-    roleTitle.textContent = 'YOU ARE A DEFUSER';
-    roleTitle.style.color = 'var(--accent-green)';
-    roleObjective.textContent = data.objective;
-
-    if (truthBox) truthBox.classList.add('hidden');
+    truth.classList.add('hidden');
   }
 
-  if (clueList) {
-    clueList.innerHTML = '';
-    data.clues.forEach(clue => {
-      const p = document.createElement('p');
-      p.style.marginBottom = '8px';
-      p.innerHTML = `<strong>•</strong> ${clue}`;
-      clueList.appendChild(p);
-    });
-  }
+  $('roleClueList').replaceChildren(...state.myClues.map(clueParagraph));
 }
 
-function renderWires(activeWires, wireStatus = {}) {
-  const container = document.getElementById('wiresContainer');
-  if (!container) return;
-  container.innerHTML = '';
+function renderWires(activeWires = [], wireStatus = {}) {
+  const container = $('wiresContainer');
+  const frag = document.createDocumentFragment();
 
-  activeWires.forEach(color => {
-    const isCut = (wireStatus[color] === 'cut');
-    const row = document.createElement('div');
-    row.className = `wire-row ${isCut ? 'cut' : ''}`;
+  activeWires.forEach((color, idx) => {
+    const isCut = wireStatus[color] === 'cut';
+    const row = el('button', `wire-row${isCut ? ' cut' : ''}`);
+    row.type = 'button';
     row.dataset.wire = color;
+    row.disabled = isCut;
+    row.style.setProperty('--i', idx);
+    row.setAttribute('aria-label', `Cut the ${color} wire`);
 
-    row.innerHTML = `
-      <div class="wire-terminal"></div>
-      <div class="wire-strand ${color}"></div>
-      <span class="wire-label" style="color: ${getWireHexColor(color)}">${color.toUpperCase()} WIRE</span>
-      <span class="wire-action-hint">✂️ CUT</span>
-      <div class="wire-terminal"></div>
-    `;
+    const label = el('span', 'wire-label', `${color.toUpperCase()}`);
+    label.style.color = WIRE_HEX[color];
+    row.append(
+      el('span', 'wire-terminal'),
+      el('span', `wire-strand ${color}`),
+      label,
+      el('span', 'wire-action-hint', '✂️ CUT'),
+      el('span', 'wire-terminal')
+    );
 
     row.addEventListener('click', () => {
-      if (!row.classList.contains('cut')) {
-        sound.click();
-        state.socket.emit('cut_wire', { wireColor: color });
-      }
+      if (row.disabled || row.classList.contains('cut') || currentView !== 'playing') return;
+      sound.click();
+      row.classList.add('pending');
+      state.socket.emit('cut_wire', { wireColor: color });
+      if (navigator.vibrate) navigator.vibrate(30);
     });
 
-    container.appendChild(row);
+    frag.appendChild(row);
   });
+
+  container.replaceChildren(frag);
 }
 
 function renderSidebarIntel() {
-  const pill = document.getElementById('sidebarRolePill');
-  const content = document.getElementById('sidebarCluesContent');
+  const pill = $('sidebarRolePill');
+  pill.textContent = state.isSaboteur ? 'SABOTEUR' : 'DEFUSER';
+  pill.className = `role-pill-indicator${state.isSaboteur ? ' saboteur' : ''}`;
 
-  if (pill) {
-    pill.textContent = state.isSaboteur ? 'SABOTEUR' : 'DEFUSER';
-    pill.className = `role-pill ${state.isSaboteur ? 'saboteur' : ''}`;
+  const nodes = state.myClues.map(clueParagraph);
+  if (state.isSaboteur && state.truthIntel) {
+    nodes.push(el('p', 'truth-intel-line', state.truthIntel));
   }
-
-  if (content) {
-    content.innerHTML = '';
-    state.myClues.forEach(c => {
-      const p = document.createElement('p');
-      p.style.fontSize = '0.9rem';
-      p.style.lineHeight = '1.4';
-      p.style.marginBottom = '6px';
-      p.innerHTML = `<strong>•</strong> ${c}`;
-      content.appendChild(p);
-    });
-
-    if (state.isSaboteur && state.truthIntel) {
-      const pTruth = document.createElement('p');
-      pTruth.style.color = 'var(--accent-amber)';
-      pTruth.style.fontSize = '0.8rem';
-      pTruth.style.marginTop = '8px';
-      pTruth.textContent = state.truthIntel;
-      content.appendChild(pTruth);
-    }
-  }
+  $('sidebarCluesContent').replaceChildren(...nodes);
 }
 
 function renderDebrief(data) {
-  const banner = document.getElementById('debriefBanner');
-  const title = document.getElementById('debriefTitle');
-  const reason = document.getElementById('debriefReason');
+  const banner = $('debriefBanner');
+  const title = $('debriefTitle');
 
   if (data.result === 'DEFUSED') {
     sound.defuseVictory();
-    banner.className = 'debrief-banner victory';
+    banner.className = 'debrief-hero-banner victory';
     title.textContent = 'BOMB DEFUSED!';
-    reason.textContent = data.reason;
+    particles.confetti();
+  } else if (data.result === 'ABORTED') {
+    banner.className = 'debrief-hero-banner aborted';
+    title.textContent = 'MISSION ABORTED';
   } else {
     sound.explosion();
     particles.shakeScreen(20, 800);
-    banner.className = 'debrief-banner defeat';
+    particles.explode();
+    banner.className = 'debrief-hero-banner defeat';
     title.textContent = 'MISSION FAILED: BOOM!';
-    reason.textContent = data.reason;
   }
+  $('debriefReason').textContent = data.reason || '';
 
-  // Saboteur info
-  const saboteurName = document.getElementById('revealSaboteurName');
-  if (saboteurName) saboteurName.textContent = data.saboteurName;
+  const iWasSaboteur = data.saboteurId === state.socket.id;
+  $('revealSaboteurName').textContent = (data.saboteurName || 'Unknown') + (iWasSaboteur ? ' (you)' : '');
+  $('revealSaboteurAvatar').textContent = data.saboteurAvatar || '🦹';
 
-  // Truth
-  const seqEl = document.getElementById('revealSafeSequence');
-  const forbEl = document.getElementById('revealForbiddenWire');
-  if (seqEl) seqEl.textContent = data.safeSequence.join(' ➔ ').toUpperCase();
-  if (forbEl) forbEl.textContent = data.forbiddenWires.join(', ').toUpperCase();
+  $('revealSafeSequence').textContent = (data.safeSequence || []).join(' ➔ ').toUpperCase() || '—';
+  $('revealForbiddenWire').textContent = (data.forbiddenWires || []).join(', ').toUpperCase() || '—';
 
-  // Cut History
-  const historyList = document.getElementById('revealCutHistory');
-  if (historyList) {
-    historyList.innerHTML = '';
-    data.cutHistory.forEach(cut => {
-      const item = document.createElement('div');
-      item.style.fontSize = '0.85rem';
-      item.style.marginBottom = '4px';
-      item.innerHTML = `${cut.correct ? '🟢' : '🔴'} <strong>${cut.cutByName}</strong> cut <strong>${cut.wire.toUpperCase()}</strong> (${cut.correct ? 'CORRECT' : 'FATAL ERROR'})`;
-      historyList.appendChild(item);
-    });
-  }
+  const history = (data.cutHistory || []).map(cut => {
+    const row = el('div', `replay-row ${cut.correct ? 'ok' : 'bad'}`);
+    row.append(
+      document.createTextNode(cut.correct ? '🟢 ' : '🔴 '),
+      el('strong', '', cut.cutByName),
+      document.createTextNode(' cut '),
+      el('strong', '', cut.wire.toUpperCase()),
+      document.createTextNode(cut.correct ? ' — correct' : ' — FATAL')
+    );
+    return row;
+  });
+  if (history.length === 0) history.push(el('div', 'replay-row muted', 'No wires were cut.'));
+  $('revealCutHistory').replaceChildren(...history);
 
-  // Scoreboard
-  const scoreGrid = document.getElementById('scoreboardList');
-  if (scoreGrid && data.players) {
-    scoreGrid.innerHTML = '';
-    data.players.forEach(p => {
-      const card = document.createElement('div');
-      card.className = 'score-card';
-      card.innerHTML = `
-        <span>${p.avatar} ${p.name}</span>
-        <strong class="text-amber">${p.score} PTS</strong>
-      `;
-      scoreGrid.appendChild(card);
-    });
-  }
+  const players = [...(data.players || [])].sort((a, b) => b.score - a.score);
+  $('scoreboardList').replaceChildren(...players.map((p, i) => {
+    const card = el('div', 'score-card');
+    if (p.id === state.socket.id) card.classList.add('is-me');
+    if (p.id === data.saboteurId) card.classList.add('was-saboteur');
+    card.append(
+      el('span', '', `${i === 0 && p.score > 0 ? '🏆 ' : ''}${p.avatar} ${p.name}`),
+      el('strong', 'text-amber', `${p.score} PTS`)
+    );
+    return card;
+  }));
 
-  // Host Rematch Button
-  const rematchBtn = document.getElementById('rematchBtn');
-  if (rematchBtn) {
-    rematchBtn.style.display = state.isHost ? 'inline-flex' : 'none';
-  }
+  updateRematchControls();
 }
 
-function addChatMessage({ senderName, senderAvatar = '', message, isQuickCallout = false, isSystem = false }) {
-  const container = document.getElementById('chatMessages');
+function updateRematchControls() {
+  if (!state.currentRoom) return;
+  state.isHost = state.currentRoom.hostId === state.socket.id;
+  $('rematchBtn').classList.toggle('hidden', !state.isHost);
+  $('rematchWaitNote').classList.toggle('hidden', state.isHost);
+}
+
+/* =========================================================
+   Chat
+   ========================================================= */
+function addSystemMessage(message) {
+  addChatMessage({ message, isSystem: true });
+}
+
+function addChatMessage({ senderName = '', senderAvatar = '', message = '', isQuickCallout = false, isSystem = false }) {
+  const container = $('chatMessages');
   if (!container) return;
 
-  const div = document.createElement('div');
-  div.className = `chat-msg ${isQuickCallout ? 'quick-callout' : ''}`;
-
+  const div = el('div', `chat-msg${isQuickCallout ? ' quick-callout' : ''}${isSystem ? ' system' : ''}`);
   if (isSystem) {
-    div.innerHTML = `<span class="text-dim">⚙️ [SYSTEM]: ${message}</span>`;
+    div.append(el('span', 'text-dim', `⚙️ ${message}`));
   } else {
-    div.innerHTML = `<span class="chat-sender">${senderAvatar} ${senderName}:</span> ${message}`;
+    div.append(el('span', 'chat-sender', `${senderAvatar} ${senderName}:`), document.createTextNode(` ${message}`));
   }
 
+  const nearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 40;
   container.appendChild(div);
-  container.scrollTop = container.scrollHeight;
+  while (container.children.length > 80) container.firstChild.remove();
+  if (nearBottom) container.scrollTop = container.scrollHeight;
 }
 
-// Setup Event Listeners
-function setupUI() {
-  // Sound toggle
-  const soundBtn = document.getElementById('soundToggleBtn');
-  if (soundBtn) {
-    soundBtn.addEventListener('click', () => {
-      const on = sound.toggle();
-      soundBtn.textContent = on ? '🔊' : '🔇';
-    });
-  }
+/* =========================================================
+   Online count
+   ========================================================= */
+let onlineTimer = null;
+async function refreshOnlineCount() {
+  clearTimeout(onlineTimer);
+  if (currentView !== 'home') return;
+  try {
+    const res = await fetch(`${SERVER_URL}/api/stats`, { cache: 'no-store' });
+    const { players = 0 } = await res.json();
+    $('onlineCountLabel').textContent = players > 0
+      ? `${players} agent${players === 1 ? '' : 's'} in squads right now`
+      : 'Match with random players';
+  } catch { /* offline — keep default label */ }
+  onlineTimer = setTimeout(refreshOnlineCount, 20000);
+}
 
-  // Avatar Picker
-  const avatarButtons = document.querySelectorAll('.avatar-btn, .avatar-pill');
+/* =========================================================
+   UI wiring
+   ========================================================= */
+function getName() {
+  return state.playerName || randomAgentName();
+}
+
+async function runAction(btn, event, payload, onSuccess) {
+  sound.click();
+  setBusy(btn, true);
+  const res = await emitAck(event, payload);
+  setBusy(btn, false);
+  if (res.success) onSuccess(res);
+  else {
+    sound.error();
+    toast(res.error || 'Something went wrong.', 'error');
+  }
+}
+
+function setupUI() {
+  document.body.dataset.view = 'home';
+
+  // Sound
+  const soundBtn = $('soundToggleBtn');
+  if (storage.get('ds_muted') === '1') sound.enabled = false;
+  const syncSoundBtn = () => {
+    soundBtn.textContent = sound.enabled ? '🔊' : '🔇';
+    soundBtn.setAttribute('aria-pressed', String(sound.enabled));
+    soundBtn.setAttribute('aria-label', sound.enabled ? 'Mute sound' : 'Unmute sound');
+  };
+  syncSoundBtn();
+  soundBtn.addEventListener('click', () => {
+    sound.toggle();
+    storage.set('ds_muted', sound.enabled ? '0' : '1');
+    syncSoundBtn();
+    sound.click();
+  });
+
+  // Avatar picker
+  const avatarButtons = document.querySelectorAll('#avatarPicker .avatar-pod');
+  const selectAvatar = (avatar) => {
+    avatarButtons.forEach(b => {
+      const on = b.dataset.avatar === avatar;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  };
+  selectAvatar(state.playerAvatar);
   avatarButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       sound.click();
-      avatarButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
       state.playerAvatar = btn.dataset.avatar;
-      localStorage.setItem('tts_avatar', state.playerAvatar);
+      storage.set('ds_avatar', state.playerAvatar);
+      selectAvatar(state.playerAvatar);
     });
   });
 
-  // Name Input Persistence
-  const nameInput = document.getElementById('playerNameInput');
-  if (nameInput) {
-    if (state.playerName) nameInput.value = state.playerName;
-    nameInput.addEventListener('input', (e) => {
-      state.playerName = e.target.value.trim();
-      localStorage.setItem('tts_name', state.playerName);
-    });
-  }
+  // Name
+  const nameInput = $('playerNameInput');
+  nameInput.value = state.playerName;
+  nameInput.addEventListener('input', () => {
+    state.playerName = nameInput.value.trim().slice(0, 16);
+    storage.set('ds_name', state.playerName);
+  });
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('quickPlayBtn').click();
+  });
 
-  // Quick Play (Matchmaking with Random Online Players)
-  const quickPlayBtn = document.getElementById('quickPlayBtn');
-  if (quickPlayBtn) {
-    quickPlayBtn.addEventListener('click', () => {
-      sound.click();
-      const name = state.playerName || `Agent_${Math.floor(Math.random() * 9000 + 1000)}`;
-      state.socket.emit('quick_match', { playerName: name, avatar: state.playerAvatar }, (res) => {
-        if (res.success) {
-          state.currentRoom = res.room;
-          showView('lobby');
-          updateLobbyUI();
-        } else {
-          alert('Matchmaking error: ' + res.error);
-        }
-      });
+  // Quick play
+  const quickBtn = $('quickPlayBtn');
+  quickBtn.addEventListener('click', () => {
+    runAction(quickBtn, 'quick_match', { playerName: getName(), avatar: state.playerAvatar }, (res) => {
+      enterRoom(res.room);
+      toast(res.isNew ? 'New public squad created — waiting for players...' : 'Squad found!', 'success');
     });
-  }
+  });
 
-  // Home Privacy Switch Pills (Public vs Private)
+  // Privacy pills (home)
   const homePrivPills = document.querySelectorAll('#homePrivacySwitch .switch-pill');
   homePrivPills.forEach(pill => {
     pill.addEventListener('click', () => {
       sound.click();
-      homePrivPills.forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
       state.createPrivacy = pill.dataset.privacy;
+      homePrivPills.forEach(p => {
+        const on = p === pill;
+        p.classList.toggle('active', on);
+        p.setAttribute('aria-pressed', String(on));
+      });
     });
   });
 
-  // Create Room
-  const createBtn = document.getElementById('createRoomBtn');
-  if (createBtn) {
-    createBtn.addEventListener('click', () => {
-      sound.click();
-      const name = state.playerName || `Agent_${Math.floor(Math.random() * 9000 + 1000)}`;
-      state.socket.emit('create_room', { 
-        playerName: name, 
-        avatar: state.playerAvatar,
-        isPublic: (state.createPrivacy === 'public')
-      }, (res) => {
-        if (res.success) {
-          state.currentRoom = res.room;
-          showView('lobby');
-          updateLobbyUI();
-        } else {
-          alert('Failed to create room: ' + res.error);
-        }
-      });
-    });
-  }
+  // Create room
+  const createBtn = $('createRoomBtn');
+  createBtn.addEventListener('click', () => {
+    runAction(createBtn, 'create_room', {
+      playerName: getName(),
+      avatar: state.playerAvatar,
+      isPublic: state.createPrivacy === 'public'
+    }, (res) => enterRoom(res.room));
+  });
 
-  // Join Room
-  const joinBtn = document.getElementById('joinRoomBtn');
-  const codeInput = document.getElementById('joinRoomCodeInput');
-  if (joinBtn && codeInput) {
-    joinBtn.addEventListener('click', () => {
-      sound.click();
-      const code = codeInput.value.trim().toUpperCase();
-      if (!code || code.length !== 4) {
-        alert('Please enter a valid 4-character room code.');
-        return;
-      }
-      const name = state.playerName || `Agent_${Math.floor(Math.random() * 9000 + 1000)}`;
-      state.socket.emit('join_room', { roomCode: code, playerName: name, avatar: state.playerAvatar }, (res) => {
-        if (res.success) {
-          state.currentRoom = res.room;
-          showView('lobby');
-          updateLobbyUI();
-        } else {
-          alert('Could not join: ' + res.error);
-        }
-      });
-    });
-  }
+  // Join by code
+  const codeInput = $('joinRoomCodeInput');
+  codeInput.addEventListener('input', () => {
+    codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  });
+  $('joinRoomForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = codeInput.value.trim().toUpperCase();
+    if (code.length !== 4) {
+      sound.error();
+      codeInput.classList.remove('shake');
+      void codeInput.offsetWidth;
+      codeInput.classList.add('shake');
+      toast('Enter the 4-character room code.', 'error');
+      return;
+    }
+    joinRoom(code, $('joinRoomBtn'));
+  });
 
-  // Copy Invite Link Helper
-  window.copyInviteLink = function() {
-    if (!state.currentRoom) return;
-    const copyBtn = document.getElementById('copyInviteLinkBtn');
-    const url = `${window.location.origin}${window.location.pathname}?room=${state.currentRoom.code}`;
-    navigator.clipboard.writeText(url).then(() => {
-      if (copyBtn) {
-        copyBtn.textContent = '✓ LINK COPIED!';
-        setTimeout(() => { copyBtn.textContent = '📋 COPY INVITE LINK'; }, 2000);
-      }
+  // Invite link from URL
+  try {
+    const roomParam = new URLSearchParams(window.location.search).get('room');
+    if (roomParam) {
+      codeInput.value = roomParam.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      toast(`Invite to squad ${codeInput.value} — enter your name and press JOIN!`, 'info', 5000);
+    }
+  } catch { /* ignore */ }
+
+  // Lobby controls
+  $('leaveRoomBtn').addEventListener('click', leaveRoom);
+  $('debriefLeaveBtn').addEventListener('click', leaveRoom);
+  $('copyInviteLinkBtn').addEventListener('click', () => { sound.click(); copyInviteLink(); });
+
+  const bindSetting = (selector, key, parse) => {
+    const pills = document.querySelectorAll(selector);
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        if (!state.isHost) return;
+        sound.click();
+        pills.forEach(p => p.classList.toggle('active', p === pill));
+        state.socket.emit('update_settings', { [key]: parse(pill.dataset.val) });
+      });
     });
   };
+  bindSetting('#durationSwitchGroup .switch-pill', 'roundDuration', v => parseInt(v, 10));
+  bindSetting('#wiresSwitchGroup .switch-pill', 'wireCount', v => parseInt(v, 10));
+  bindSetting('#lobbyPrivacySwitchGroup .switch-pill', 'isPublic', v => v === 'public');
 
-  // Leave Room / Back Button
-  const leaveBtn = document.getElementById('leaveRoomBtn');
-  if (leaveBtn) {
-    leaveBtn.addEventListener('click', () => {
-      sound.click();
-      if (state.currentRoom) {
-        state.socket.emit('leave_room');
-        state.currentRoom = null;
-      }
-      // Clean query parameter from URL
-      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
-      window.history.replaceState({}, '', cleanUrl);
-      showView('home');
-    });
-  }
+  const startBtn = $('startMissionBtn');
+  startBtn.addEventListener('click', () => runAction(startBtn, 'start_game', {}, () => {}));
 
-  // Copy Invite Link Button
-  const copyBtn = document.getElementById('copyInviteLinkBtn');
-  if (copyBtn) {
-    copyBtn.addEventListener('click', () => {
-      sound.click();
-      copyInviteLink();
-    });
-  }
-
-  // Host Pill Switch Listeners
-  const durationPills = document.querySelectorAll('#durationSwitchGroup .switch-pill');
-  durationPills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      if (!state.isHost) return;
-      sound.click();
-      const val = pill.dataset.val;
-      durationPills.forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      state.socket.emit('update_settings', { roundDuration: val });
-    });
+  // Public rooms modal
+  const modal = $('publicRoomsModal');
+  const openModal = () => {
+    sound.click();
+    modal.classList.remove('hidden');
+    fetchAndRenderPublicRooms();
+    $('closePublicRoomsBtn').focus();
+  };
+  const closeModal = () => {
+    modal.classList.add('hidden');
+    $('openPublicRoomsBtn').focus();
+  };
+  $('openPublicRoomsBtn').addEventListener('click', openModal);
+  $('closePublicRoomsBtn').addEventListener('click', () => { sound.click(); closeModal(); });
+  $('refreshPublicRoomsBtn').addEventListener('click', () => { sound.click(); fetchAndRenderPublicRooms(); });
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
   });
 
-  const wirePills = document.querySelectorAll('#wiresSwitchGroup .switch-pill');
-  wirePills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      if (!state.isHost) return;
-      sound.click();
-      const val = pill.dataset.val;
-      wirePills.forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      state.socket.emit('update_settings', { wireCount: val });
-    });
+  // Chat
+  const chatInput = $('chatInput');
+  $('chatForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const msg = chatInput.value.trim();
+    if (!msg) return;
+    state.socket.emit('send_chat', { message: msg, isQuickCallout: false });
+    chatInput.value = '';
   });
 
-  // Lobby Privacy Switch (Host controls public vs private visibility)
-  const lobbyPrivPills = document.querySelectorAll('#lobbyPrivacySwitchGroup .switch-pill');
-  lobbyPrivPills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      if (!state.isHost) return;
-      sound.click();
-      const isPublic = (pill.dataset.val === 'public');
-      lobbyPrivPills.forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      state.socket.emit('update_settings', { isPublic });
-    });
-  });
-
-  // Public Rooms Browser Modal
-  const publicRoomsModal = document.getElementById('publicRoomsModal');
-  const openPublicRoomsBtn = document.getElementById('openPublicRoomsBtn');
-  const closePublicRoomsBtn = document.getElementById('closePublicRoomsBtn');
-  const refreshPublicRoomsBtn = document.getElementById('refreshPublicRoomsBtn');
-
-  function fetchAndRenderPublicRooms() {
-    const listContainer = document.getElementById('publicRoomsList');
-    if (!listContainer) return;
-    listContainer.innerHTML = '<div class="empty-rooms-notice">Scanning for active public squads...</div>';
-
-    state.socket.emit('get_public_rooms', (res) => {
-      if (!res.success || !res.rooms || res.rooms.length === 0) {
-        listContainer.innerHTML = '<div class="empty-rooms-notice">No public squads active right now.<br>Start one or click "Quick Play" to auto-match!</div>';
-        return;
-      }
-
-      listContainer.innerHTML = '';
-      res.rooms.forEach(r => {
-        const item = document.createElement('div');
-        item.className = 'room-browse-item';
-        item.innerHTML = `
-          <div class="browse-item-left">
-            <span class="browse-avatar">${r.hostAvatar}</span>
-            <div>
-              <span class="browse-room-code">${r.code}</span>
-              <span class="browse-host-name">Commander: ${r.hostName}</span>
-            </div>
-          </div>
-          <div class="browse-item-right">
-            <span class="browse-count-pill">${r.playerCount} / 10 Players</span>
-            <button class="btn-browse-join" data-code="${r.code}">JOIN SQUAD</button>
-          </div>
-        `;
-
-        item.querySelector('.btn-browse-join').addEventListener('click', () => {
-          sound.click();
-          if (publicRoomsModal) publicRoomsModal.classList.add('hidden');
-          const name = state.playerName || `Agent_${Math.floor(Math.random() * 9000 + 1000)}`;
-          state.socket.emit('join_room', { roomCode: r.code, playerName: name, avatar: state.playerAvatar }, (joinRes) => {
-            if (joinRes.success) {
-              state.currentRoom = joinRes.room;
-              showView('lobby');
-              updateLobbyUI();
-            } else {
-              alert('Could not join: ' + joinRes.error);
-            }
-          });
-        });
-
-        listContainer.appendChild(item);
-      });
-    });
-  }
-
-  if (openPublicRoomsBtn && publicRoomsModal) {
-    openPublicRoomsBtn.addEventListener('click', () => {
-      sound.click();
-      publicRoomsModal.classList.remove('hidden');
-      fetchAndRenderPublicRooms();
-    });
-  }
-
-  if (closePublicRoomsBtn && publicRoomsModal) {
-    closePublicRoomsBtn.addEventListener('click', () => {
-      sound.click();
-      publicRoomsModal.classList.add('hidden');
-    });
-  }
-
-  if (refreshPublicRoomsBtn) {
-    refreshPublicRoomsBtn.addEventListener('click', () => {
-      sound.click();
-      fetchAndRenderPublicRooms();
-    });
-  }
-
-  // Settings Change
-  const durationSelect = document.getElementById('settingDuration');
-  const wiresSelect = document.getElementById('settingWires');
-  if (durationSelect) {
-    durationSelect.addEventListener('change', () => {
-      state.socket.emit('update_settings', { roundDuration: durationSelect.value });
-    });
-  }
-  if (wiresSelect) {
-    wiresSelect.addEventListener('change', () => {
-      state.socket.emit('update_settings', { wireCount: wiresSelect.value });
-    });
-  }
-
-  // Start Mission
-  const startBtn = document.getElementById('startMissionBtn');
-  if (startBtn) {
-    startBtn.addEventListener('click', () => {
-      sound.click();
-      state.socket.emit('start_game', {}, (res) => {
-        if (!res.success) {
-          alert(res.error || 'Failed to start.');
-        }
-      });
-    });
-  }
-
-  // Chat Form
-  const chatForm = document.getElementById('chatForm');
-  const chatInput = document.getElementById('chatInput');
-  if (chatForm && chatInput) {
-    chatForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const msg = chatInput.value.trim();
-      if (!msg) return;
-      state.socket.emit('send_chat', { message: msg, isQuickCallout: false });
-      chatInput.value = '';
-    });
-  }
-
-  // Quick Callouts
-  const calloutButtons = document.querySelectorAll('.callout-btn, .chip');
-  calloutButtons.forEach(btn => {
+  document.querySelectorAll('#calloutRow .callout-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       sound.click();
-      const text = btn.dataset.callout;
-      state.socket.emit('send_chat', { message: text, isQuickCallout: true });
+      state.socket.emit('send_chat', { message: btn.dataset.callout, isQuickCallout: true });
     });
   });
 
   // Rematch
-  const rematchBtn = document.getElementById('rematchBtn');
-  if (rematchBtn) {
-    rematchBtn.addEventListener('click', () => {
-      sound.click();
-      state.socket.emit('request_rematch');
-    });
+  const rematchBtn = $('rematchBtn');
+  rematchBtn.addEventListener('click', () => {
+    sound.click();
+    state.socket.emit('request_rematch');
+  });
+
+  // Connection retry
+  $('connectionRetryBtn').addEventListener('click', () => {
+    if (state.socket) state.socket.connect();
+  });
+
+  // Unlock audio on first interaction (browser autoplay policy)
+  const unlock = () => { sound.init(); window.removeEventListener('pointerdown', unlock); };
+  window.addEventListener('pointerdown', unlock);
+}
+
+function joinRoom(code, btn) {
+  runAction(btn, 'join_room', { roomCode: code, playerName: getName(), avatar: state.playerAvatar }, (res) => {
+    $('publicRoomsModal').classList.add('hidden');
+    enterRoom(res.room);
+  });
+}
+
+function leaveRoom() {
+  sound.click();
+  if (state.currentRoom && state.socket) state.socket.emit('leave_room');
+  resetToHome();
+}
+
+async function fetchAndRenderPublicRooms() {
+  const list = $('publicRoomsList');
+  list.replaceChildren(el('div', 'empty-rooms-notice', 'Scanning for active public squads...'));
+
+  const res = await emitAck('get_public_rooms', {});
+  if (!res.success || !res.rooms || res.rooms.length === 0) {
+    const notice = el('div', 'empty-rooms-notice');
+    notice.append(
+      document.createTextNode('No public squads active right now.'),
+      el('br'),
+      document.createTextNode('Create one or hit Quick Play to start a new lobby!')
+    );
+    list.replaceChildren(notice);
+    return;
+  }
+
+  list.replaceChildren(...res.rooms.map(r => {
+    const item = el('div', 'room-browse-item');
+    const left = el('div', 'browse-item-left');
+    const meta = el('div');
+    meta.append(el('span', 'browse-room-code', r.code), el('span', 'browse-host-name', `Host: ${r.hostName}`));
+    left.append(el('span', 'browse-avatar', r.hostAvatar), meta);
+
+    const right = el('div', 'browse-item-right');
+    const joinBtn = el('button', 'btn-browse-join', 'JOIN');
+    joinBtn.type = 'button';
+    joinBtn.addEventListener('click', () => joinRoom(r.code, joinBtn));
+    right.append(el('span', 'browse-count-pill', `${r.playerCount} / ${r.maxPlayers || 10}`), joinBtn);
+
+    item.append(left, right);
+    return item;
+  }));
+}
+
+/* =========================================================
+   Boot
+   ========================================================= */
+async function boot() {
+  setupUI();
+  setConnectionStatus('connecting');
+  try {
+    await loadSocketIo();
+    initSocket();
+  } catch {
+    setConnectionStatus('offline');
+    showOverlay(true, 'CANNOT REACH SERVER', 'Check your internet connection, then reload the page.', false);
   }
 }
 
-// Bootstrap
-window.addEventListener('DOMContentLoaded', () => {
-  setupUI();
-  initSocket();
-});
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}

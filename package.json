@@ -1,13 +1,14 @@
 {
   "name": "defuse-saboteur",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "DEFUSE: SABOTEUR - High-stakes, real-time multiplayer co-op bomb defusal party game with a hidden saboteur.",
   "main": "src/server.js",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "cluster": "node src/cluster.js"
+    "cluster": "node src/cluster.js",
+    "test": "node test/verify.js && node test/e2e.js"
   },
   "keywords": [
     "multiplayer",
@@ -27,5 +28,11 @@
     "ioredis": "^5.4.2",
     "kafkajs": "^2.2.4",
     "socket.io": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
   }
 }

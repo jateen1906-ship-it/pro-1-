@@ -1,80 +1,124 @@
+import crypto from 'crypto';
 import { Room } from './Room.js';
+import { config } from '../config.js';
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export class GameManager {
-  constructor() {
-    this.rooms = new Map(); // roomCode -> Room
+  constructor(io = null) {
+    this.io = io;
+    this.rooms = new Map();       // roomCode -> Room
+    this.playerRooms = new Map(); // socketId -> roomCode (O(1) lookup)
+  }
+
+  setIo(io) {
+    this.io = io;
+    for (const room of this.rooms.values()) room.io = io;
   }
 
   generateRoomCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = '';
-    for (let i = 0; i < 4; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    for (let attempt = 0; attempt < 1000; attempt++) {
+      let code = '';
+      for (let i = 0; i < 4; i++) code += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
+      if (!this.rooms.has(code)) return code;
     }
-    // Prevent collision
-    if (this.rooms.has(code)) return this.generateRoomCode();
-    return code;
+    throw new Error('Server is at capacity. Please try again shortly.');
   }
 
   createRoom(hostId, hostName, hostAvatar, isPublic = true) {
     const code = this.generateRoomCode();
-    const room = new Room(code, hostId, hostName, hostAvatar, isPublic);
+    const room = new Room(this.io, code, hostId, hostName, hostAvatar, isPublic);
     this.rooms.set(code, room);
+    this.playerRooms.set(hostId, code);
     return room;
   }
 
+  joinRoom(room, socketId, name, avatar) {
+    const ok = room.addPlayer(socketId, name, avatar, false);
+    if (ok) this.playerRooms.set(socketId, room.code);
+    return ok;
+  }
+
   findAvailablePublicRoom() {
+    // Prefer the fullest open room so random players actually get matched together
+    let best = null;
     for (const room of this.rooms.values()) {
-      if (room.isPublic && room.state === 'LOBBY' && room.players.size < 10) {
-        return room;
+      if (room.isPublic && room.state === 'LOBBY' && !room.isFull()) {
+        if (!best || room.players.size > best.players.size) best = room;
       }
     }
-    return null;
+    return best;
   }
 
   getPublicRooms() {
     const list = [];
     for (const room of this.rooms.values()) {
-      if (room.isPublic && room.state === 'LOBBY' && room.players.size < 10) {
+      if (room.isPublic && room.state === 'LOBBY' && !room.isFull()) {
         const hostPlayer = room.players.get(room.hostId);
         list.push({
           code: room.code,
           hostName: hostPlayer ? hostPlayer.name : 'Agent',
           hostAvatar: hostPlayer ? hostPlayer.avatar : '👤',
           playerCount: room.players.size,
-          maxPlayers: 10,
+          maxPlayers: config.game.maxPlayers,
           roundDuration: room.settings.roundDuration,
           wireCount: room.settings.wireCount
         });
       }
     }
-    return list;
+    return list.sort((a, b) => b.playerCount - a.playerCount).slice(0, 50);
   }
 
   getRoom(code) {
-    if (!code) return null;
-    return this.rooms.get(code.toUpperCase());
+    if (typeof code !== 'string' || !code) return null;
+    return this.rooms.get(code.toUpperCase()) || null;
   }
 
   findPlayerRoom(socketId) {
-    for (const room of this.rooms.values()) {
-      if (room.players.has(socketId)) {
-        return room;
-      }
+    const code = this.playerRooms.get(socketId);
+    return code ? this.rooms.get(code) || null : null;
+  }
+
+  /**
+   * Remove a player from whatever room they are in.
+   * Returns { room, player, deleted } or null.
+   */
+  removePlayer(socketId) {
+    const room = this.findPlayerRoom(socketId);
+    this.playerRooms.delete(socketId);
+    if (!room) return null;
+
+    const player = room.players.get(socketId);
+    room.removePlayer(socketId);
+
+    if (room.players.size === 0) {
+      this.removeRoom(room.code);
+      return { room, player, deleted: true };
     }
-    return null;
+    return { room, player, deleted: false };
   }
 
   removeRoom(code) {
-    this.rooms.delete(code.toUpperCase());
+    const room = this.rooms.get(code);
+    if (!room) return;
+    for (const id of room.players.keys()) this.playerRooms.delete(id);
+    room.destroy();
+    this.rooms.delete(code);
   }
 
-  // Periodic cleanup of stale empty rooms
+  getStats() {
+    let players = 0;
+    for (const r of this.rooms.values()) players += r.players.size;
+    return { rooms: this.rooms.size, players };
+  }
+
+  // Periodic cleanup of empty or abandoned rooms
   cleanupStaleRooms() {
     const now = Date.now();
     for (const [code, room] of this.rooms.entries()) {
-      if (room.players.size === 0 && now - room.createdAt > 10 * 60 * 1000) {
-        this.rooms.delete(code);
+      const idle = now - room.lastActivity;
+      if (room.players.size === 0 || idle > 2 * 60 * 60 * 1000) {
+        this.removeRoom(code);
       }
     }
   }

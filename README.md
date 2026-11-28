@@ -1,115 +1,72 @@
-# 💣 TICK-TICK SABOTAGE
+# 💣 DEFUSE: SABOTEUR
 
-> **A high-stakes, 45-second multiplayer co-op bomb defusal party game with a secret hidden saboteur.**  
-> Inspired by the social chaos of *Keep Talking and Nobody Explodes*, *Among Us*, and *Uno*.
-
----
-
-## 🎮 How the Game Works
-
-1. **Quick Room Join:** Players jump into a game in 1 second using a 4-letter room code (e.g. `KABM`) or a direct invite link (`https://mygame.com/?room=KABM`).
-2. **5-Second Secret Briefing:** 
-   - **Defusers** receive genuine manual fragments (e.g., *"Never cut Blue"*, *"Cut Green immediately after Red"*).
-   - **The Saboteur** secretly receives deceptive intel designed to trick the team into severing the wrong wire.
-3. **45 Seconds of Pure Chaos:** 
-   - A digital 7-segment clock ticks down with procedural sound and screen shake.
-   - Players use voice chat (Discord) or built-in rapid-fire tactical radio callouts to cross-check rules.
-   - Any player can sever a wire on the bomb module. Cutting the forbidden wire or the wrong sequence triggers an instant **BOOM!**
-4. **Debrief & Scoreboard:**
-   - Exposes the Saboteur's identity, the true solution, who cut which wire, and team reputation points.
+> **A 45-second multiplayer co-op bomb defusal party game with a secret saboteur.**
+> 2–10 players · free in the browser · no download, no sign-up.
 
 ---
 
-## 🛠️ Architecture & Tech Stack
+## 🎮 How to Play
 
-```
-[ Web Browsers / Mobile ]
-      │ (WebSockets / HTTP)
-      ▼
-[ NGINX / Cloudflare Load Balancer ]
-      │
-      ├──> [ Worker Instance 1 (Node.js + Socket.io) ] ──┐
-      ├──> [ Worker Instance 2 (Node.js + Socket.io) ] ──┼──> [ Redis Adapter (Cluster Bus) ]
-      └──> [ Worker Instance N (Node.js + Socket.io) ] ──┘
-                    │
-                    ├──> [ Kafka Event Stream (Telemetry & Analytics) ]
-                    └──> [ Database (PostgreSQL / MongoDB Match History) ]
-```
-
-* **Frontend:** Zero-build modern ES6 modules, procedural Web Audio API synthesizer (no audio asset loading lag), dynamic HTML5 Canvas spark particles, responsive cyber-industrial tactical theme.
-* **Backend:** Node.js, Express, Socket.io, with native Cluster multi-core worker support and `@socket.io/redis-adapter` for horizontal scaling across multiple servers.
-* **Integrations Ready:** Pluggable stubs for Redis, Kafka (`kafkajs`), and Database persistence.
+1. **Join a squad** with Quick Play, the public room browser, or a 4-character room code / invite link (`?room=KABM`).
+2. **Secret briefing (6s).**
+   - **Defusers** each receive part of the real bomb manual. Together, the squad always holds the full solution.
+   - **The Saboteur** receives a convincing fake rule (and knows which wire is rigged).
+3. **Defuse (30–60s).** Talk it out over voice or the in-game radio, then cut wires in the right order. A forbidden wire or a wrong order means **BOOM**.
+4. **Debrief.** The saboteur is revealed, along with the true solution, the cut history and the leaderboard.
 
 ---
 
-## 🚀 Quick Start (Local Play)
+## 🚀 Run Locally
 
-### 1. Install Dependencies
 ```bash
 npm install
+npm start          # http://localhost:3000
+npm run dev        # auto-restart on changes
+npm test           # unit tests + full end-to-end match over real sockets
 ```
 
-### 2. Start the Game Server
-```bash
-# Standard single-instance mode:
-npm start
-
-# Or multi-core cluster load-balanced mode (spins up worker on each CPU core):
-npm run cluster
-
-# Or development watch mode:
-npm run dev
-```
-
-### 3. Open in Browser
-Open `http://localhost:3000` in multiple browser tabs or invite friends on your local Wi-Fi / tunnel!
+Open several browser tabs to play against yourself.
 
 ---
 
-## 🔌 Connecting External Systems (Redis, Kafka, Database)
+## 🌍 Deploy the Server
 
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
+Any host that supports Node.js + WebSockets works (Render, Railway, Fly.io). The repo includes a `Dockerfile` and `Procfile`.
 
-### 1. Redis (Horizontal Multi-Node Load Balancing)
-To scale across multiple server nodes behind NGINX or AWS ALB:
-```env
-REDIS_ENABLED=true
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-# Or full URL:
-# REDIS_URL=redis://default:password@my-redis.railway.app:6379
-```
-When enabled, Socket.io rooms and broadcasts are synchronized across all servers seamlessly.
+| Env var | Default | Notes |
+|---|---|---|
+| `PORT` | `3000` | Set automatically by most hosts |
+| `NODE_ENV` | `development` | Use `production` in deployment |
+| `CORS_ORIGIN` | `*` | Lock to your domains if you want, e.g. `https://yourname.itch.io` plus the itch.io HTML host |
+| `RECONNECT_GRACE_MS` | `20000` | How long a dropped player keeps their seat |
 
-### 2. Kafka (Telemetry & Analytics)
-To stream all match events (`MATCH_BRIEFING`, `WIRE_CUT`, `MATCH_ENDED`) into your analytics pipeline:
-```env
-KAFKA_ENABLED=true
-KAFKA_CLIENT_ID=tick-tick-sabotage
-KAFKA_BROKERS=localhost:9092
-KAFKA_TOPIC_MATCH_EVENTS=bomb.match.events
-```
+> **Free tier note:** free instances sleep when idle. The first visitor after a sleep sees "Waking up the server" for up to ~30s. The client handles this automatically.
 
-### 3. Database (PostgreSQL / MongoDB)
-To store persistent player profiles, MMR/ratings, and match logs:
-```env
-DB_ENABLED=true
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/tick_tick_sabotage
-```
+Run **one instance**. Rooms live in memory, so `npm run cluster` / multiple instances need sticky sessions **and** `REDIS_ENABLED=true`.
 
 ---
 
-## 📦 How to Publish on itch.io & Monetize
+## 🕹️ Publish on itch.io
 
-1. **Free Hosting for Backend:** Deploy the Node.js server to **Render**, **Railway**, or **Fly.io**.
-2. **itch.io HTML5 Upload:**
-   - Package the `public/` directory into a `.zip` file with `index.html` at the root.
-   - Point the Socket.io client in `game.js` to your hosted backend URL (e.g. `io('https://your-server.railway.app')`).
-   - On itch.io: Upload as **HTML5 Web Game**, check **"This file will be played in the browser"**, and set viewport to `1000 x 700 px`.
-3. **Monetization:**
-   - **itch.io:** Enable "Pay What You Want" ($0+ with suggested $2 donation).
-   - **Web Ads (CrazyGames / Poki):** Integrate rewarded video ads ("Watch an ad to add +15 seconds to the bomb timer").
-   - **Steam Conversion:** Add your Steam wishlist button to the victory and game-over screens.
+**Option A: embed your deployed site (simplest).**
+Create an HTML project and upload a zip containing a single `index.html`:
+```html
+<!doctype html><html><body style="margin:0;background:#0c0c0c">
+<iframe src="https://YOUR-SERVER-URL" style="border:0;width:100vw;height:100vh" allow="clipboard-write; autoplay"></iframe>
+</body></html>
+```
+
+**Option B: upload the client files.**
+1. In `public/js/config.js`, set `window.SERVER_URL = "https://YOUR-SERVER-URL"` and (optionally) `window.SHARE_URL = "https://yourname.itch.io/defuse-saboteur"` so invite links point at your itch page.
+2. Zip the **contents** of `public/` (with `index.html` at the zip root).
+3. On itch.io choose *HTML*, tick **"This file will be played in the browser"**, and turn on **Mobile friendly** and **Fullscreen button**. A viewport of `960 × 720` works well.
+
+All asset paths are relative, socket.io falls back to a CDN copy when needed, and storage/clipboard calls are sandbox-safe, so the game runs inside itch.io's iframe.
+
+---
+
+## 🛠️ Tech
+
+- **Client:** plain ES modules (no build step), Web Audio synthesized SFX, canvas particles, server-synced 60fps countdown, reduced-motion support.
+- **Server:** Node.js, Express and Socket.io, with server-authoritative timer and rules, input sanitization, per-socket rate limits, reconnect grace window and graceful shutdown.
+- **Optional:** Redis adapter, Kafka match events, DB hook (`src/db/dbClient.js`).
