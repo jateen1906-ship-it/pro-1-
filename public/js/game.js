@@ -979,6 +979,8 @@ function setupUI() {
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
     });
+    const shown = $('loadoutAvatar');
+    if (shown) shown.textContent = avatar;
   };
   selectAvatar(state.playerAvatar);
   renderProfile();
@@ -1250,8 +1252,53 @@ async function fetchAndRenderPublicRooms() {
 /* =========================================================
    Boot
    ========================================================= */
+/* =========================================================
+   Home page polish: loadout popover, hero timer, scroll FX
+   ========================================================= */
+function setupHomeFx() {
+  const btn = $('loadoutBtn');
+  const panel = $('loadoutPanel');
+  if (btn && panel) {
+    btn.addEventListener('click', () => {
+      const open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      sound.click();
+    });
+  }
+
+  // Topbar turns solid once the page scrolls
+  const topbar = document.querySelector('.topbar');
+  const onScroll = () => topbar && topbar.classList.toggle('scrolled', window.scrollY > 24);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // Reveal sections as they scroll into view
+  if ('IntersectionObserver' in window) {
+    document.documentElement.classList.add('js-reveal');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    document.querySelectorAll('[data-reveal]').forEach(n => io.observe(n));
+  }
+
+  // Decorative countdown on the hero bomb card
+  const timer = $('heroTimer');
+  if (timer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let t = 45;
+    setInterval(() => {
+      if (currentView !== 'home') return;
+      t = t <= 0 ? 45 : t - 1;
+      timer.textContent = `00:${String(t).padStart(2, '0')}`;
+    }, 1000);
+  }
+}
+
 async function boot() {
   setupUI();
+  setupHomeFx();
   setConnectionStatus('connecting');
   try {
     await loadSocketIo();

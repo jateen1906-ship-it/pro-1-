@@ -6,7 +6,7 @@
   <title>DEFUSE: SABOTEUR — Free Online Bomb Defusal Party Game for 2–10 Players</title>
   <meta name="description" content="Defuse a bomb with friends in 45 seconds while one of you secretly lies. Free multiplayer party game in your browser: no download, no sign-up. Play with friends or bots.">
   <link rel="canonical" href="https://defuse-saboteur.onrender.com/">
-  <meta name="theme-color" content="#0b0716">
+  <meta name="theme-color" content="#07090d">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="index, follow, max-image-preview:large">
 
@@ -29,7 +29,9 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;600;700;800&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="assets/img/hero-wires.webp" media="(min-width: 701px)" type="image/webp">
+  <link rel="preload" as="image" href="assets/img/hero-wires-sm.webp" media="(max-width: 700px)" type="image/webp">
   <link rel="stylesheet" href="css/style.css">
 
   <script type="application/ld+json">
@@ -88,27 +90,39 @@
     <symbol id="i-cut" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 18M8.5 16.5 20 6"/></g></symbol>
     <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.5z"/></symbol>
     <symbol id="i-dc" viewBox="0 0 24 24"><path fill="currentColor" d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15 15 0 0 0-5.4 0l-.5-1a16.4 16.4 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.8 16.7a16.6 16.6 0 0 0 5 2.6l1.1-1.7a10 10 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 10.8 0l.4.3-1.7.8 1.1 1.7a16.5 16.5 0 0 0 5-2.6c.5-4.3-.8-8.1-2.9-11.4zM8.5 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></g></symbol>
   </svg>
 
-  <div class="bg-fx" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="grid-floor"></span></div>
+  <div class="bg-game" aria-hidden="true"></div>
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
 
   <div id="app" class="game-wrapper">
 
     <header class="topbar">
-      <a class="brand" href="./" aria-label="DEFUSE: SABOTEUR home">
-        <img class="brand-icon" src="assets/icon.svg" width="36" height="36" alt="">
-        <span class="brand-word">DEFUSE</span>
-        <span class="brand-tag">SABOTEUR</span>
-      </a>
-      <div class="topbar-right">
-        <div class="status-chip" id="connectionPill" data-status="connecting">
-          <span class="status-led"></span>
-          <span id="connectionBadge">CONNECTING</span>
+      <div class="topbar-inner">
+        <a class="brand" href="./" aria-label="DEFUSE: SABOTEUR home">
+          <img class="brand-icon" src="assets/icon.svg" width="34" height="34" alt="">
+          <span class="brand-text"><span class="brand-word">DEFUSE</span><span class="brand-tag">SABOTEUR</span></span>
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+          <a href="#modes">Modes</a>
+          <a href="#how">How to play</a>
+          <a href="#roles">Roles</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="topbar-right">
+          <div class="status-chip" id="connectionPill" data-status="connecting">
+            <span class="status-led"></span>
+            <span id="connectionBadge">CONNECTING</span>
+          </div>
+          <button id="soundToggleBtn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="true">
+            <svg class="ico ico-on"><use href="#i-vol"/></svg><svg class="ico ico-off"><use href="#i-mute"/></svg>
+          </button>
+          <a href="#play" class="btn btn-primary btn-sm nav-cta"><span class="btn-row">Play now</span></a>
         </div>
-        <button id="soundToggleBtn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="true">
-          <svg class="ico ico-on"><use href="#i-vol"/></svg><svg class="ico ico-off"><use href="#i-mute"/></svg>
-        </button>
       </div>
     </header>
 
@@ -116,158 +130,227 @@
 
       <!-- HOME -->
       <section id="viewHome" class="screen-view active" aria-labelledby="heroTitle">
-        <div class="home-grid">
 
-          <div class="hero">
-            <p class="kicker"><span class="live-dot"></span> Free party game · 2–10 players · no download</p>
-            <h1 id="heroTitle" class="hero-title">One bomb.<br>45 seconds.<br><span class="hl">Somebody's lying.</span></h1>
-            <p class="hero-copy">Everyone gets a page of the defusal manual. One of you got a fake page. Talk it out, cut the wires in the right order, and figure out who's steering you wrong.</p>
-
-            <div class="hero-stage" aria-hidden="true">
-              <div class="stage-ring r1"></div><div class="stage-ring r2"></div>
-              <svg class="bomb-svg" viewBox="0 0 260 260">
-                <defs>
-                  <radialGradient id="bombBody" cx="38%" cy="32%" r="70%">
-                    <stop offset="0" stop-color="#5a4a8a"/><stop offset=".45" stop-color="#241a40"/><stop offset="1" stop-color="#0d0918"/>
-                  </radialGradient>
-                  <linearGradient id="capG" x1="0" x2="1"><stop offset="0" stop-color="#3b3160"/><stop offset="1" stop-color="#1a1430"/></linearGradient>
-                  <radialGradient id="sparkG"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff3d6e" stop-opacity="0"/></radialGradient>
-                </defs>
-                <ellipse class="bomb-shadow" cx="122" cy="236" rx="70" ry="10" fill="#000" opacity=".45"/>
-                <g class="bomb-body">
-                  <circle cx="122" cy="148" r="80" fill="url(#bombBody)" stroke="#6b5cff" stroke-opacity=".35" stroke-width="2"/>
-                  <ellipse cx="95" cy="112" rx="26" ry="16" fill="#fff" opacity=".12" transform="rotate(-30 95 112)"/>
-                  <rect x="100" y="60" width="44" height="22" rx="5" fill="url(#capG)" stroke="#6b5cff" stroke-opacity=".4"/>
-                  <rect class="bomb-lcd" x="84" y="134" width="76" height="30" rx="6" fill="#06030d" stroke="#2ee6ff" stroke-opacity=".6"/>
-                  <text class="bomb-digits" x="122" y="156" text-anchor="middle">00:07</text>
-                  <path d="M60 182c22 18 40 22 62 20" stroke="#ff3d6e" stroke-width="5" fill="none" stroke-linecap="round"/>
-                  <path d="M66 196c22 14 44 16 62 12" stroke="#2ee6ff" stroke-width="5" fill="none" stroke-linecap="round"/>
-                  <path d="M150 196c14-4 24-10 32-22" stroke="#ffd23f" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="20 9 60"/>
-                </g>
-                <path class="fuse" d="M122 60c0-20 14-30 30-30s26-12 34-26" stroke="#c9b48a" stroke-width="5" fill="none" stroke-linecap="round"/>
-                <path class="fuse-burn" d="M122 60c0-20 14-30 30-30s26-12 34-26" stroke="#2a2340" stroke-width="6" fill="none" stroke-linecap="round" pathLength="100"/>
-                <g class="spark"><circle cx="186" cy="4" r="16" fill="url(#sparkG)"/><circle cx="186" cy="4" r="4" fill="#fff"/></g>
-              </svg>
-              <div class="float-chip c1"><span class="dot red"></span>Rigged wire?</div>
-              <div class="float-chip c2"><span class="dot cyan"></span>Who's lying?</div>
-              <div class="float-chip c3"><span class="dot yellow"></span>00:07 left</div>
-            </div>
+        <div class="hero" id="play">
+          <div class="hero-media" aria-hidden="true">
+            <picture>
+              <source media="(max-width: 700px)" srcset="assets/img/hero-wires-sm.webp">
+              <img src="assets/img/hero-wires.webp" alt="" width="1920" height="1080" fetchpriority="high" decoding="async">
+            </picture>
+            <span class="hero-scan"></span>
           </div>
 
-          <div class="panel console">
-            <div class="panel-rivets" aria-hidden="true"></div>
+          <div class="hero-inner">
+            <div class="hero-main">
+              <p class="eyebrow"><span class="live-dot"></span>Free online party game</p>
+              <h1 id="heroTitle" class="hero-title">
+                <span class="ht-1">Defuse</span>
+                <span class="ht-2">Saboteur</span>
+              </h1>
+              <p class="hero-tag">One bomb. 45 seconds. Somebody's lying.</p>
+              <p class="hero-copy">Everyone holds a page of the manual. One page is fake. Talk it out, cut the wires in the right order, and catch the liar.</p>
 
-            <div class="profile-card" id="profileCard">
-              <div class="profile-level" id="profileLevel">1</div>
-              <div class="profile-main">
-                <div class="profile-title-row">
-                  <strong id="profileTitle">Rookie</strong>
-                  <span class="profile-streak" id="profileStreak" title="Daily bomb streak"></span>
+              <div class="player-card" id="profileCard">
+                <div class="pc-row">
+                  <button type="button" id="loadoutBtn" class="loadout-btn" aria-expanded="false" aria-controls="loadoutPanel" aria-label="Change avatar and language">
+                    <span id="loadoutAvatar" class="loadout-avatar">🦊</span>
+                    <span class="loadout-edit"><svg class="ico"><use href="#i-edit"/></svg></span>
+                  </button>
+                  <div class="pc-name">
+                    <label for="playerNameInput" class="label">Call sign</label>
+                    <input type="text" id="playerNameInput" class="input input-bare" maxlength="16" placeholder="Enter your name" autocomplete="nickname" spellcheck="false" enterkeyhint="go">
+                  </div>
+                  <div class="pc-level" title="Your level">
+                    <span class="label">Lvl</span>
+                    <strong id="profileLevel">1</strong>
+                  </div>
                 </div>
-                <div class="xp-bar"><div class="xp-fill" id="profileXpFill"></div></div>
-                <div class="profile-stats" id="profileStats">Play your first round</div>
+                <div class="pc-progress">
+                  <div class="pc-progress-top">
+                    <strong id="profileTitle">Rookie</strong>
+                    <span class="profile-streak" id="profileStreak" title="Daily bomb streak"></span>
+                  </div>
+                  <div class="xp-bar"><div class="xp-fill" id="profileXpFill"></div></div>
+                  <div class="profile-stats" id="profileStats">Play your first round</div>
+                </div>
+
+                <div id="loadoutPanel" class="loadout-panel" hidden>
+                  <span class="label" id="avatarLabel">Avatar</span>
+                  <div id="avatarPicker" class="avatar-row" role="radiogroup" aria-labelledby="avatarLabel">
+                    <button type="button" class="avatar-pod active" data-avatar="🦊" role="radio" aria-checked="true" aria-label="Fox">🦊</button>
+                    <button type="button" class="avatar-pod" data-avatar="🤖" role="radio" aria-checked="false" aria-label="Robot">🤖</button>
+                    <button type="button" class="avatar-pod" data-avatar="🕵️" role="radio" aria-checked="false" aria-label="Detective">🕵️</button>
+                    <button type="button" class="avatar-pod" data-avatar="💣" role="radio" aria-checked="false" aria-label="Bomb">💣</button>
+                    <button type="button" class="avatar-pod" data-avatar="⚡" role="radio" aria-checked="false" aria-label="Lightning">⚡</button>
+                    <button type="button" class="avatar-pod" data-avatar="🦹" role="radio" aria-checked="false" aria-label="Villain">🦹</button>
+                    <button type="button" class="avatar-pod" data-avatar="🎯" role="radio" aria-checked="false" aria-label="Target">🎯</button>
+                    <button type="button" class="avatar-pod" data-avatar="👾" role="radio" aria-checked="false" aria-label="Alien">👾</button>
+                    <button type="button" class="avatar-pod" data-avatar="🧨" role="radio" aria-checked="false" aria-label="Dynamite">🧨</button>
+                    <button type="button" class="avatar-pod" data-avatar="👽" role="radio" aria-checked="false" aria-label="Alien face">👽</button>
+                    <button type="button" class="avatar-pod" data-avatar="🐉" role="radio" aria-checked="false" aria-label="Dragon">🐉</button>
+                    <button type="button" class="avatar-pod" data-avatar="👑" role="radio" aria-checked="false" aria-label="Crown">👑</button>
+                    <button type="button" class="avatar-pod" data-avatar="💀" role="radio" aria-checked="false" aria-label="Skull">💀</button>
+                  </div>
+                  <span class="label">Clue language</span>
+                  <div class="seg" id="langSwitch">
+                    <button type="button" class="switch-pill active" data-lang="en" aria-pressed="true">English</button>
+                    <button type="button" class="switch-pill" data-lang="hi" aria-pressed="false">Hinglish</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hero-actions">
+                <button id="quickPlayBtn" type="button" class="btn btn-primary btn-xl" data-requires-connection>
+                  <span class="btn-row"><svg class="ico"><use href="#i-play"/></svg> Quick Play</span>
+                  <span class="btn-sub" id="onlineCountLabel">Jump into a public game</span>
+                </button>
+                <a href="#modes" class="btn btn-ghost-light btn-xl"><span class="btn-row">More modes <svg class="ico arrow"><use href="#i-down"/></svg></span></a>
               </div>
             </div>
 
-            <div class="field">
-              <label for="playerNameInput" class="label">Your name</label>
-              <input type="text" id="playerNameInput" class="input" maxlength="16" placeholder="What should we call you?" autocomplete="nickname" spellcheck="false" enterkeyhint="go">
-            </div>
-
-            <div class="field">
-              <span class="label" id="avatarLabel">Avatar</span>
-              <div id="avatarPicker" class="avatar-row" role="radiogroup" aria-labelledby="avatarLabel">
-                <button type="button" class="avatar-pod active" data-avatar="🦊" role="radio" aria-checked="true" aria-label="Fox">🦊</button>
-                <button type="button" class="avatar-pod" data-avatar="🤖" role="radio" aria-checked="false" aria-label="Robot">🤖</button>
-                <button type="button" class="avatar-pod" data-avatar="🕵️" role="radio" aria-checked="false" aria-label="Detective">🕵️</button>
-                <button type="button" class="avatar-pod" data-avatar="💣" role="radio" aria-checked="false" aria-label="Bomb">💣</button>
-                <button type="button" class="avatar-pod" data-avatar="⚡" role="radio" aria-checked="false" aria-label="Lightning">⚡</button>
-                <button type="button" class="avatar-pod" data-avatar="🦹" role="radio" aria-checked="false" aria-label="Villain">🦹</button>
-                <button type="button" class="avatar-pod" data-avatar="🎯" role="radio" aria-checked="false" aria-label="Target">🎯</button>
-                <button type="button" class="avatar-pod" data-avatar="👾" role="radio" aria-checked="false" aria-label="Alien">👾</button>
-                <button type="button" class="avatar-pod" data-avatar="🧨" role="radio" aria-checked="false" aria-label="Dynamite">🧨</button>
-                <button type="button" class="avatar-pod" data-avatar="👽" role="radio" aria-checked="false" aria-label="Alien face">👽</button>
-                <button type="button" class="avatar-pod" data-avatar="🐉" role="radio" aria-checked="false" aria-label="Dragon">🐉</button>
-                <button type="button" class="avatar-pod" data-avatar="👑" role="radio" aria-checked="false" aria-label="Crown">👑</button>
-                <button type="button" class="avatar-pod" data-avatar="💀" role="radio" aria-checked="false" aria-label="Skull">💀</button>
+            <div class="hud-card" aria-hidden="true">
+              <div class="hud-head"><span class="hud-led"></span>Bomb 0427 · armed</div>
+              <div class="hud-lcd"><span id="heroTimer">00:45</span></div>
+              <div class="hud-wires">
+                <span class="hw red"></span><span class="hw blue"></span><span class="hw yellow cut"></span><span class="hw green"></span>
               </div>
+              <div class="hud-foot"><span>4 wires</span><span>1 liar</span></div>
             </div>
-
-            <div class="field">
-              <span class="label">Clue language</span>
-              <div class="seg" id="langSwitch">
-                <button type="button" class="switch-pill active" data-lang="en" aria-pressed="true">English</button>
-                <button type="button" class="switch-pill" data-lang="hi" aria-pressed="false">Hinglish</button>
-              </div>
-            </div>
-
-            <button id="quickPlayBtn" type="button" class="btn btn-primary btn-xl" data-requires-connection>
-              <span class="btn-row"><svg class="ico"><use href="#i-play"/></svg> Quick Play</span>
-              <span class="btn-sub" id="onlineCountLabel">Jump into a public game</span>
-            </button>
-
-            <div class="btn-pair">
-              <button id="practiceBtn" type="button" class="btn btn-steel" data-requires-connection>
-                <span class="btn-row"><svg class="ico"><use href="#i-bot"/></svg> Practice</span>
-                <span class="btn-sub" id="practiceSub">Solo with bots</span>
-              </button>
-              <button id="dailyBtn" type="button" class="btn btn-steel btn-daily" data-requires-connection>
-                <span class="btn-row"><svg class="ico"><use href="#i-cal"/></svg> Daily Bomb</span>
-                <span class="btn-sub" id="dailySub">New puzzle every day</span>
-              </button>
-            </div>
-
-            <div class="divider"><span>Play with friends</span></div>
-
-            <div class="field">
-              <div class="seg" id="homePrivacySwitch">
-                <button type="button" class="switch-pill active" data-privacy="public" aria-pressed="true"><svg class="ico"><use href="#i-globe"/></svg> Public</button>
-                <button type="button" class="switch-pill" data-privacy="private" aria-pressed="false"><svg class="ico"><use href="#i-lock"/></svg> Private</button>
-              </div>
-            </div>
-
-            <div class="btn-pair">
-              <button id="createRoomBtn" type="button" class="btn btn-outline" data-requires-connection>
-                <span class="btn-row"><svg class="ico"><use href="#i-plus"/></svg> Create squad</span>
-              </button>
-              <button id="openPublicRoomsBtn" type="button" class="btn btn-outline" data-requires-connection>
-                <span class="btn-row"><svg class="ico"><use href="#i-list"/></svg> Browse rooms</span>
-              </button>
-            </div>
-
-            <form class="join-strip" id="joinRoomForm" autocomplete="off">
-              <label for="joinRoomCodeInput" class="visually-hidden">Room code</label>
-              <input type="text" id="joinRoomCodeInput" placeholder="CODE" maxlength="4" class="code-input" autocapitalize="characters" spellcheck="false" enterkeyhint="join">
-              <button id="joinRoomBtn" type="submit" class="btn btn-dark" data-requires-connection>Join</button>
-            </form>
           </div>
+
+          <ul class="hero-stats">
+            <li><strong>2–10</strong><span>Players</span></li>
+            <li><strong>45s</strong><span>Per round</span></li>
+            <li><strong>Free</strong><span>No sign-up</span></li>
+            <li><strong>Any</strong><span>Phone or PC</span></li>
+          </ul>
         </div>
 
-        <!-- Crawlable guide: helps new players and search engines -->
-        <article class="guide" aria-labelledby="guideTitle">
-          <h2 id="guideTitle" class="guide-title">How to play DEFUSE: SABOTEUR</h2>
-          <div class="guide-steps">
-            <div class="step"><span class="step-n">01</span><h3>Read your page</h3><p>Each player sees a different part of the bomb manual, like which wire goes first or which one is rigged.</p></div>
-            <div class="step"><span class="step-n">02</span><h3>Compare out loud</h3><p>Share your rules on voice or in the radio chat. One player's page is fake, and they'll defend it.</p></div>
-            <div class="step"><span class="step-n">03</span><h3>Cut in order</h3><p>Anyone can cut. Get the order right before the clock runs out. One wrong snip and it's over.</p></div>
+        <!-- MODES -->
+        <section class="section" id="modes" aria-labelledby="modesTitle">
+          <div class="section-head" data-reveal>
+            <span class="section-kicker">Game modes</span>
+            <h2 id="modesTitle" class="section-title">Pick how you play</h2>
           </div>
 
-          <h2 class="guide-title">Roles</h2>
+          <div class="mode-grid">
+            <button id="practiceBtn" type="button" class="mode-card" data-requires-connection data-reveal>
+              <img class="mode-img" src="assets/img/mode-practice.webp" alt="" width="640" height="800" loading="lazy" decoding="async">
+              <span class="mode-body">
+                <span class="mode-tag tag-cyan"><svg class="ico"><use href="#i-bot"/></svg> Solo</span>
+                <span class="mode-title">Practice</span>
+                <span class="mode-desc" id="practiceSub">Play a round against bots and learn the ropes.</span>
+                <span class="mode-go">Start <svg class="ico"><use href="#i-arrow"/></svg></span>
+              </span>
+            </button>
+
+            <button id="dailyBtn" type="button" class="mode-card" data-requires-connection data-reveal>
+              <img class="mode-img" src="assets/img/mode-daily.webp" alt="" width="640" height="800" loading="lazy" decoding="async">
+              <span class="mode-body">
+                <span class="mode-tag tag-amber"><svg class="ico"><use href="#i-cal"/></svg> Daily</span>
+                <span class="mode-title">Daily Bomb</span>
+                <span class="mode-desc" id="dailySub">Same bomb for everyone today</span>
+                <span class="mode-go">Defuse <svg class="ico"><use href="#i-arrow"/></svg></span>
+              </span>
+            </button>
+
+            <div class="mode-card mode-wide" data-reveal>
+              <img class="mode-img" src="assets/img/mode-friends.webp" alt="" width="640" height="800" loading="lazy" decoding="async">
+              <div class="mode-body">
+                <span class="mode-tag tag-red"><svg class="ico"><use href="#i-users"/></svg> 2–10 players</span>
+                <span class="mode-title">Play with friends</span>
+                <span class="mode-desc">Make a squad, send the code, and jump on voice.</span>
+
+                <div class="friends-ctl">
+                  <div class="seg" id="homePrivacySwitch">
+                    <button type="button" class="switch-pill active" data-privacy="public" aria-pressed="true"><svg class="ico"><use href="#i-globe"/></svg> Public</button>
+                    <button type="button" class="switch-pill" data-privacy="private" aria-pressed="false"><svg class="ico"><use href="#i-lock"/></svg> Private</button>
+                  </div>
+                  <div class="btn-pair">
+                    <button id="createRoomBtn" type="button" class="btn btn-primary" data-requires-connection>
+                      <span class="btn-row"><svg class="ico"><use href="#i-plus"/></svg> Create squad</span>
+                    </button>
+                    <button id="openPublicRoomsBtn" type="button" class="btn btn-outline" data-requires-connection>
+                      <span class="btn-row"><svg class="ico"><use href="#i-list"/></svg> Browse rooms</span>
+                    </button>
+                  </div>
+                  <form class="join-strip" id="joinRoomForm" autocomplete="off">
+                    <label for="joinRoomCodeInput" class="visually-hidden">Room code</label>
+                    <input type="text" id="joinRoomCodeInput" placeholder="ROOM CODE" maxlength="4" class="code-input" autocapitalize="characters" spellcheck="false" enterkeyhint="join">
+                    <button id="joinRoomBtn" type="submit" class="btn btn-outline" data-requires-connection><span class="btn-row">Join</span></button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HOW TO PLAY -->
+        <section class="section" id="how" aria-labelledby="guideTitle">
+          <div class="section-head" data-reveal>
+            <span class="section-kicker">How it works</span>
+            <h2 id="guideTitle" class="section-title">How to play DEFUSE: SABOTEUR</h2>
+          </div>
+          <div class="steps">
+            <article class="step" data-reveal>
+              <div class="step-media"><img src="assets/img/step-read.webp" alt="Circuit boards with handwritten labels" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">01</span></div>
+              <h3>Read your page</h3>
+              <p>Each player sees a different part of the bomb manual, like which wire goes first or which one is rigged.</p>
+            </article>
+            <article class="step" data-reveal>
+              <div class="step-media"><img src="assets/img/step-talk.webp" alt="A row of labeled relays" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">02</span></div>
+              <h3>Compare out loud</h3>
+              <p>Share your rules on voice or in the radio chat. One player's page is fake, and they'll defend it.</p>
+            </article>
+            <article class="step" data-reveal>
+              <div class="step-media"><img src="assets/img/step-cut.webp" alt="A tangle of colored wires" width="720" height="450" loading="lazy" decoding="async"><span class="step-n">03</span></div>
+              <h3>Cut in order</h3>
+              <p>Anyone can cut. Get the order right before the clock runs out. One wrong snip and it's over.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- ROLES -->
+        <section class="section" id="roles" aria-labelledby="rolesTitle">
+          <div class="section-head" data-reveal>
+            <span class="section-kicker">Roles</span>
+            <h2 id="rolesTitle" class="section-title">Who are you this round?</h2>
+          </div>
           <div class="roles">
-            <div class="role-tile r-def"><h3>Defuser</h3><p>Holds real rules. Wins if the bomb is disarmed.</p></div>
-            <div class="role-tile r-sab"><h3>Saboteur</h3><p>Holds a fake rule and knows the answer. Wins on a wrong cut or when time runs out. If they cut a wrong wire themselves, they get caught.</p></div>
-            <div class="role-tile r-eng"><h3>Engineer</h3><p>A defuser with a one-time scanner that shows whether someone's manual is fake. Appears in games of 5 or more.</p></div>
+            <article class="role-tile r-def" data-reveal>
+              <img src="assets/img/role-defuser.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
+              <div class="role-body"><span class="role-kick">Most players</span><h3>Defuser</h3><p>Holds real rules. Wins if the bomb is disarmed.</p></div>
+            </article>
+            <article class="role-tile r-sab" data-reveal>
+              <img src="assets/img/role-saboteur.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
+              <div class="role-body"><span class="role-kick">1 or 2 per game</span><h3>Saboteur</h3><p>Holds a fake rule and knows the answer. Wins on a wrong cut or when time runs out. Cutting a wrong wire yourself gets you caught.</p></div>
+            </article>
+            <article class="role-tile r-eng" data-reveal>
+              <img src="assets/img/role-engineer.webp" alt="" width="720" height="420" loading="lazy" decoding="async">
+              <div class="role-body"><span class="role-kick">5+ players</span><h3>Engineer</h3><p>A defuser with a one-time scanner that shows whether someone's manual is fake.</p></div>
+            </article>
           </div>
+        </section>
 
-          <h2 class="guide-title">FAQ</h2>
-          <div class="faq">
+        <!-- FAQ -->
+        <section class="section section-narrow" id="faq" aria-labelledby="faqTitle">
+          <div class="section-head" data-reveal>
+            <span class="section-kicker">FAQ</span>
+            <h2 id="faqTitle" class="section-title">Questions</h2>
+          </div>
+          <div class="faq" data-reveal>
             <details><summary>Is it free?</summary><p>Yes. It runs in your browser with nothing to download and no account to make.</p></details>
             <details><summary>How many players do I need?</summary><p>Anywhere from 2 to 10. It's best with 4–8 people on voice chat. Short on players? Bots fill the empty seats.</p></details>
             <details><summary>Does it work on phones?</summary><p>Yes. Any modern phone or desktop browser works.</p></details>
             <details><summary>How do I invite friends?</summary><p>Create a squad and send the 4-letter code, or tap the WhatsApp or Discord button in the lobby.</p></details>
-            <details><summary>Can I play in Hinglish?</summary><p>Yes. Pick Hinglish under "Clue language" and your manual pages will be written in Hinglish.</p></details>
+            <details><summary>Can I play in Hinglish?</summary><p>Yes. Tap your avatar, pick Hinglish under "Clue language", and your manual pages will be written in Hinglish.</p></details>
           </div>
-        </article>
+        </section>
+
+        <section class="cta-band" data-reveal>
+          <h2>The clock is already ticking.</h2>
+          <a href="#play" class="btn btn-primary btn-xl"><span class="btn-row"><svg class="ico"><use href="#i-play"/></svg> Play now</span></a>
+        </section>
       </section>
 
       <!-- LOBBY -->
@@ -471,7 +554,11 @@
     </main>
 
     <footer class="site-footer">
-      <span>DEFUSE: SABOTEUR</span><span>·</span><span>Free browser party game</span><span>·</span><span>Best with friends on voice chat</span>
+      <div class="footer-inner">
+        <span class="footer-brand"><img src="assets/icon.svg" width="22" height="22" alt=""> DEFUSE: SABOTEUR</span>
+        <span>Free browser party game · Best with friends on voice chat</span>
+        <span class="footer-credit">Photos from Pexels</span>
+      </div>
     </footer>
   </div>
 
