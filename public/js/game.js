@@ -899,9 +899,15 @@ function addSystemMessage(message) {
   addChatMessage({ message, isSystem: true });
 }
 
-function addChatMessage({ senderName = '', senderAvatar = '', message = '', isQuickCallout = false, isSystem = false }) {
+// No-chat mode (?nochat=1 or window.NO_CHAT): for kid-safe portals. Typing is disabled and other
+// players' free text is hidden; quick callouts, bot clues and system messages still show.
+const NO_CHAT = Boolean(window.NO_CHAT) || new URLSearchParams(location.search).get('nochat') === '1';
+if (NO_CHAT) document.documentElement.classList.add('no-chat');
+
+function addChatMessage({ senderName = '', senderAvatar = '', message = '', isQuickCallout = false, isSystem = false, isBot = false }) {
   const container = $('chatMessages');
   if (!container) return;
+  if (NO_CHAT && !isQuickCallout && !isSystem && !isBot) return;
 
   const div = el('div', `chat-msg${isQuickCallout ? ' quick-callout' : ''}${isSystem ? ' system' : ''}`);
   if (isSystem) {
@@ -1172,7 +1178,7 @@ function setupUI() {
   $('chatForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const msg = chatInput.value.trim();
-    if (!msg) return;
+    if (!msg || NO_CHAT) return;
     state.socket.emit('send_chat', { message: msg, isQuickCallout: false });
     chatInput.value = '';
   });

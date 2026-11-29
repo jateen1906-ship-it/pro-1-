@@ -150,6 +150,7 @@ export class Room {
       senderAvatar: player.avatar,
       message,
       isQuickCallout,
+      isBot: Boolean(player.isBot),
       isSystem: player.id === SYSTEM.id,
       timestamp: Date.now()
     });
