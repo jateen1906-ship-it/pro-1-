@@ -17,6 +17,8 @@ export const ROOM_MODES = ['custom', 'quick', 'practice', 'daily'];
 
 const BRIEFING_SECONDS = 6;
 const QUICK_FIRST_START_MS = 20000;
+// When nobody else is online there is no one to wait for: fill with bots fast so a lone visitor plays within seconds.
+const QUICK_SOLO_START_MS = 6000;
 const QUICK_NEXT_START_MS = 15000;
 const QUICK_RETURN_TO_LOBBY_MS = 9000;
 const ENGINEER_MIN_PLAYERS = 5;
@@ -502,4 +504,4 @@ export class Room {
   }
 }
 
-export { QUICK_FIRST_START_MS };
+export { QUICK_FIRST_START_MS, QUICK_SOLO_START_MS };

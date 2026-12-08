@@ -12,7 +12,7 @@ import { dbClient } from './db/dbClient.js';
 import crypto from 'crypto';
 import { cleanName, cleanAvatar, cleanCode, cleanChat, cleanLang, createRateLimiter } from './utils/validate.js';
 import { analytics } from './analytics.js';
-import { QUICK_FIRST_START_MS } from './game/Room.js';
+import { QUICK_FIRST_START_MS, QUICK_SOLO_START_MS } from './game/Room.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -204,7 +204,8 @@ io.on('connection', (socket) => {
       const busy = gameManager.capacityError();
       if (busy) return reply(cb, { success: false, error: busy });
       room = gameManager.createRoom(socket.id, name, av, true, { mode: 'quick', lang: cleanLang(lang) });
-      room.scheduleAutoStart(QUICK_FIRST_START_MS);
+      const aloneOnServer = gameManager.getStats().players <= 1;
+      room.scheduleAutoStart(aloneOnServer ? QUICK_SOLO_START_MS : QUICK_FIRST_START_MS);
     } else if (!gameManager.joinRoom(room, socket.id, name, av, cleanLang(lang))) {
       return reply(cb, { success: false, error: 'Room filled up. Try again!' });
     }
