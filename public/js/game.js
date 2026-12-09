@@ -1067,6 +1067,12 @@ function setupUI() {
 
   // Share
   $('shareResultBtn').addEventListener('click', () => { sound.click(); shareResult(); });
+  // Ask happy players for an itch.io rating (ratings drive itch.io ranking). Portals like Poki forbid outbound links, so hide it there.
+  const rateLink = $('rateItchLink');
+  if (rateLink) {
+    if (NO_CHAT || !window.PROMO_URL) rateLink.remove();
+    else rateLink.href = window.PROMO_URL;
+  }
   $('whatsappInviteBtn').addEventListener('click', () => state.socket.emit('track', { event: 'share_invite' }));
   $('discordInviteBtn').addEventListener('click', async () => {
     sound.click();
