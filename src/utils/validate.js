@@ -10,8 +10,26 @@ function cleanText(value, maxLen) {
   return value.replace(CONTROL_CHARS, '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+// Basic profanity filter for chat and names (required by portals such as CrazyGames).
+// Matches whole words and common stretched spellings ("fuuuck"); masked words keep their first letter.
+const BLOCKED_WORDS = [
+  'fuck', 'fucker', 'fucking', 'motherfucker', 'shit', 'bullshit', 'bitch', 'bastard', 'asshole', 'dick', 'cock',
+  'pussy', 'cunt', 'whore', 'slut', 'fag', 'faggot', 'nigger', 'nigga', 'retard', 'rape', 'rapist', 'porn', 'sex',
+  'penis', 'vagina', 'boobs', 'wanker', 'twat', 'prick', 'dildo', 'kys',
+  'chutiya', 'chutiye', 'madarchod', 'behenchod', 'bhenchod', 'bhosdike', 'bhosdi', 'bhosda', 'gandu', 'gaand',
+  'randi', 'harami', 'lauda', 'lavda', 'lund', 'chod', 'mc', 'bc'
+];
+const PROFANITY = new RegExp(
+  `(^|[^a-z0-9])(${BLOCKED_WORDS.map(w => w.split('').map(c => `${c}+`).join('')).join('|')})(?=$|[^a-z0-9])`,
+  'gi'
+);
+
+export function filterProfanity(text) {
+  return text.replace(PROFANITY, (_, pre, word) => pre + word[0] + '*'.repeat(word.length - 1));
+}
+
 export function cleanName(value) {
-  const name = cleanText(value, 16);
+  const name = filterProfanity(cleanText(value, 16));
   return name || `Agent_${Math.floor(Math.random() * 9000 + 1000)}`;
 }
 
@@ -29,7 +47,7 @@ export function cleanLang(value) {
 }
 
 export function cleanChat(value) {
-  return cleanText(value, 100);
+  return filterProfanity(cleanText(value, 100));
 }
 
 /** Sliding-window limiter: allows `max` calls per `windowMs`. */

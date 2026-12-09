@@ -1,6 +1,7 @@
 import { sound } from './audio.js';
 import { particles } from './particles.js';
 import { progress } from './progress.js';
+import { platform } from './platform.js';
 
 /* =========================================================
    Utilities
@@ -92,6 +93,9 @@ const views = {
 let currentView = 'home';
 
 function showView(key) {
+  platform.syncRoom(state.currentRoom);
+  if (key === 'briefing' || key === 'playing') platform.gameplayStart();
+  else platform.gameplayStop();
   if (currentView === key) return;
   currentView = key;
   Object.entries(views).forEach(([k, v]) => v.classList.toggle('active', k === key));
@@ -446,6 +450,7 @@ function checkHostStatus() {
 
 function updateLobbyUI() {
   const room = state.currentRoom;
+  platform.syncRoom(room);
   if (!room) return;
   checkHostStatus();
   const max = room.maxPlayers || 10;
@@ -667,6 +672,8 @@ function updateUrlRoom(code) {
 }
 
 function inviteUrl() {
+  const cgLink = platform.active && state.currentRoom ? platform.inviteLink(state.currentRoom.code) : null;
+  if (cgLink) return cgLink;
   const base = window.SHARE_URL || `${window.location.origin}${window.location.pathname}`;
   try {
     const url = new URL(base);
@@ -901,8 +908,12 @@ function addSystemMessage(message) {
 
 // No-chat mode (?nochat=1 or window.NO_CHAT): for kid-safe portals. Typing is disabled and other
 // players' free text is hidden; quick callouts, bot clues and system messages still show.
-const NO_CHAT = Boolean(window.NO_CHAT) || new URLSearchParams(location.search).get('nochat') === '1';
+let NO_CHAT = Boolean(window.NO_CHAT) || new URLSearchParams(location.search).get('nochat') === '1';
 if (NO_CHAT) document.documentElement.classList.add('no-chat');
+function setNoChat(on) {
+  NO_CHAT = Boolean(window.NO_CHAT) || new URLSearchParams(location.search).get('nochat') === '1' || Boolean(on);
+  document.documentElement.classList.toggle('no-chat', NO_CHAT);
+}
 
 function addChatMessage({ senderName = '', senderAvatar = '', message = '', isQuickCallout = false, isSystem = false, isBot = false }) {
   const container = $('chatMessages');
@@ -1070,7 +1081,7 @@ function setupUI() {
   // Ask happy players for an itch.io rating (ratings drive itch.io ranking). Portals like Poki forbid outbound links, so hide it there.
   const rateLink = $('rateItchLink');
   if (rateLink) {
-    if (NO_CHAT || !window.PROMO_URL) rateLink.remove();
+    if (NO_CHAT || !window.PROMO_URL || platform.active) rateLink.remove();
     else rateLink.href = window.PROMO_URL;
   }
   $('whatsappInviteBtn').addEventListener('click', () => state.socket.emit('track', { event: 'share_invite' }));
@@ -1384,13 +1395,51 @@ function setupHomeFx() {
   }, true);
 }
 
+/** CrazyGames: chat setting, usernames, invite links and Instant Multiplayer. No-op elsewhere. */
+async function setupPlatform() {
+  await platform.init();
+  if (!platform.active) return;
+  setNoChat(platform.disableChat);
+  platform.onSettingsChange((settings) => setNoChat(settings.disableChat));
+  if (platform.username && !storage.get('ds_name')) {
+    state.playerName = platform.username.slice(0, 16);
+    const nameInput = $('playerNameInput');
+    if (nameInput) nameInput.value = state.playerName;
+  }
+  const rateLink = $('rateItchLink');
+  if (rateLink) rateLink.remove();
+  platform.onJoinRoom((code) => {
+    if (state.currentRoom && state.currentRoom.code === code) return;
+    if (state.currentRoom && state.socket) state.socket.emit('leave_room');
+    state.currentRoom = null;
+    joinRoom(code, null);
+  });
+}
+
+/** Runs once after the first socket connection: join an invited room, or open a private room for Instant Multiplayer. */
+function handlePlatformLaunch() {
+  if (!platform.active || state.currentRoom) return;
+  const code = platform.inviteRoomCode();
+  if (code && code.length === 4) {
+    joinRoom(code, null);
+    return;
+  }
+  if (platform.instantMultiplayer) {
+    runAction(null, 'create_room', { playerName: getName(), avatar: state.playerAvatar, isPublic: false, lang: state.lang }, (res) => enterRoom(res.room));
+  }
+}
+
 async function boot() {
   setupUI();
   setupHomeFx();
   setConnectionStatus('connecting');
+  const platformReady = setupPlatform();
   try {
     await loadSocketIo();
     initSocket();
+    await platformReady;
+    if (state.socket.connected) handlePlatformLaunch();
+    else state.socket.once('connect', handlePlatformLaunch);
   } catch {
     setConnectionStatus('offline');
     showOverlay(true, 'CANNOT REACH SERVER', 'Check your internet connection, then reload the page.', false);
