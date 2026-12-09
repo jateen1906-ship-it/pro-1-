@@ -3,6 +3,10 @@
 > **A 45-second multiplayer co-op bomb defusal party game with a secret saboteur.**
 > 2–10 players · free in the browser · no download, no sign-up.
 
+**▶ [Play free on itch.io](https://jateen1906-ship-it.itch.io/defuse-saboteur)** · [Play full-screen](https://defuse-saboteur.onrender.com) · [Game Jolt](https://gamejolt.com/games/defuse-saboteur/1123861) · [Trailer](https://vimeo.com/1250889112)
+
+![Gameplay](public/promo/gameplay.gif)
+
 ---
 
 ## 🎮 How to Play
